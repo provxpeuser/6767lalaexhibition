@@ -42,6 +42,13 @@ local tween = vape.Libraries.tween
 local color = vape.Libraries.color
 local whitelist = vape.Libraries.whitelist
 local prediction = vape.Libraries.prediction
+local gameengine = vape.Libraries.gameengine or {
+	Custom = false,
+	Missing = {},
+	probe = function()
+		return false
+	end
+}
 local getfontsize = vape.Libraries.getfontsize
 local getcustomasset = vape.Libraries.getcustomasset
 
@@ -97,7 +104,7 @@ local function addBlur(parent)
 	blur.Size = UDim2.new(1, 89, 1, 52)
 	blur.Position = UDim2.fromOffset(-48, -31)
 	blur.BackgroundTransparency = 1
-	blur.Image = getcustomasset('catsix/assets/new/blur.png')
+	blur.Image = getcustomasset('exhibition/assets/new/blur.png')
 	blur.ScaleType = Enum.ScaleType.Slice
 	blur.SliceCenter = Rect.new(52, 31, 261, 502)
 	blur.Parent = parent
@@ -151,6 +158,41 @@ local function collection(tags, module, customadd, customremove)
 end
 getgenv().collection = collection
 
+local function fireProjectile(item, ammo, projectile, target)
+	local meta = bedwars.ProjectileMeta[projectile]
+	if not meta then return false end
+
+	local origin = entitylib.character.RootPart.Position
+	local speed, gravity = meta.launchVelocity, meta.gravitationalAcceleration or 196.2
+	local calc = solveProjectile(origin, speed, gravity, target)
+	if not calc then return false end
+
+	local shootPosition = (CFrame.new(origin, calc) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
+	local aim = solveProjectile(shootPosition, speed, gravity, target) or calc
+	local velocity, id = CFrame.lookAt(shootPosition, aim).LookVector * speed, httpService:GenerateGUID(true)
+	bedwars.Handler:Get('ProjectileFire'):Fire('CallServerAsync',
+		item.tool,
+		ammo,
+		projectile,
+		shootPosition,
+		origin,
+		velocity,
+		id,
+		{
+			drawDurationSeconds = 1,
+			shotId = httpService:GenerateGUID(false)
+		},
+		workspace:GetServerTimeNow() - 0.045
+	):andThen(function(res)
+		if res then
+			res.Parent = replicatedStorage
+		end
+	end)
+	prediction.trackShot(target.RootPart)
+	return true
+end
+getgenv().fireProjectile = fireProjectile
+
 local function getBestArmor(slot)
 	local closest, mag = nil, 0
 
@@ -196,6 +238,9 @@ end
 getgenv().getItem = getItem
 
 local function getRoactRender(func)
+	if gameengine.Custom then
+		return nil
+	end
 	return debug.getupvalue(debug.getupvalue(debug.getupvalue(func, 3).render, 2).render, 1)
 end
 
@@ -518,8 +563,26 @@ local breakmethods = {
 run(function()
 	local oldstart = entitylib.start
 	local function customEntity(ent)
+		-- Allow hitable potion/inventory entities while still skipping most inventory-entities
 		if ent:HasTag('inventory-entity') and not ent:HasTag('Monster') and not ent:HasTag('trainingRoomDummy') then
-			return
+			local nameLower = (ent.Name or ''):lower()
+			-- Skip obvious non-useful entities like falcons/pets entirely
+			if nameLower:find('falcon') or nameLower:find('pet') then
+				return
+			end
+			-- detect likely potion entities by checking descendant names for 'potion' or 'speed'
+			local function isPotionEntity(e)
+				for _,d in pairs(e:GetDescendants()) do
+					local dn = (d.Name or ''):lower()
+					if dn:find('potion') or dn:find('pot') or dn:find('speed') or dn:find('thrown') then
+						return true
+					end
+				end
+				return false
+			end
+			if not isPotionEntity(ent) then
+				return
+			end
 		end
 
 		entitylib.addEntity(ent, nil, ent:HasTag('Drone') and function(self)
@@ -751,7 +814,7 @@ run(function()
 	local RemoteDefinitionConstruct, RemotesInConstruct = next(getupvalue(getrawmetatable(Remotes.Server).Get, 1))
 	local GlobalMiddleware = RemoteDefinitionConstruct and getupvalue(RemoteDefinitionConstruct.globalMiddleware[2], 1)
 	if not GlobalMiddleware or typeof(GlobalMiddleware) ~= "table" then
-		notif('Cat', 'Failed to load ratelimits, report this to a developer.', 30, 'alert')
+		notif('Exhibition', 'Failed to load ratelimits, report this to the discord.', 30, 'alert')
 	end
 
 	function RemoteHandler.Get(self, RemoteID: string)
@@ -772,7 +835,7 @@ run(function()
 		Remote.Remote = AttempedRemote
 
 		if not Success or not Remote.Remote then
-			notif('Cat', `Tried to Get remote {Remote.ID}, remote is invalid`, 15, 'alert')
+			notif('Exhibition', `Tried to Get remote {Remote.ID}, remote is invalid`, 15, 'alert')
 			Remote.Remote = nil
 		end
 
@@ -800,7 +863,7 @@ run(function()
 		if self:GetCurrentRequests() >= self:GetRateLimit() then
 			if tick() - lastNotify > 0.5 then
 				lastNotify = tick()
-				notif('Cat', `{self.ID} has hit its rate limit of {self.MaxRequestsPerMinute} requests per min`, 15, 'alert')
+				notif('Exhibition', `{self.ID} has hit its rate limit of {self.MaxRequestsPerMinute} requests per min`, 15, 'alert')
 			end
 			return {andThen = function() end}
 		end
@@ -883,6 +946,7 @@ run(function()
 		EmoteMeta = require(replicatedStorage.TS.locker.emote['emote-meta']).EmoteMeta,
 		EnchantMeta = require(replicatedStorage.TS.enchant['enchant-meta']).EnchantMeta,
 		GameAnimationUtil = require(replicatedStorage.TS.animation['animation-util']).GameAnimationUtil,
+		getItemSkinMeta = require(replicatedStorage.TS.games.bedwars['item-skin']['item-skin-meta']).getItemSkinMeta,
 		getIcon = function(item, showinv)
 			local itemmeta = bedwars.ItemMeta[item.itemType]
 			return itemmeta and showinv and itemmeta.image or ''
@@ -898,9 +962,11 @@ run(function()
 		end,
 		Handler = RemoteHandler,
 		HudAliveCount = require(lplr.PlayerScripts.TS.controllers.global['top-bar'].ui.game['hud-alive-player-counts']).HudAlivePlayerCounts,
+		NotificationController = Flamework.resolveDependency('@easy-games/game-core:client/controllers/notification-controller@NotificationController'),
 		ItemMeta = debug.getupvalue(require(replicatedStorage.TS.item['item-meta']).getItemMeta, 1),
 		KillEffectMeta = require(replicatedStorage.TS.locker['kill-effect']['kill-effect-meta']).KillEffectMeta,
 		KillFeedController = Flamework.resolveDependency('client/controllers/game/kill-feed/kill-feed-controller@KillFeedController'),
+		ItemSkinType = require(replicatedStorage.TS.games.bedwars['item-skin']['item-skin-types']).ItemSkinType,
 		Knit = Knit,
 		KnockbackUtil = require(replicatedStorage.TS.damage['knockback-util']).KnockbackUtil,
 		MageKitUtil = require(replicatedStorage.TS.games.bedwars.kit.kits.mage['mage-kit-util']).MageKitUtil,
@@ -910,15 +976,16 @@ run(function()
 		QueryUtil = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).GameQueryUtil,
 		QueueCard = require(lplr.PlayerScripts.TS.controllers.global.queue.ui['queue-card']).QueueCard,
 		QueueMeta = require(replicatedStorage.TS.game['queue-meta']).QueueMeta,
+		SoundList = require(replicatedStorage.TS.sound['game-sound']).GameSound,
+		SettingsMeta = require(replicatedStorage.TS.settings['settings-meta']).SettingMeta,
 		RankMeta = require(replicatedStorage.TS.rank['rank-meta']).RankMeta,
 		Roact = require(replicatedStorage['rbxts_include']['node_modules']['@rbxts']['roact'].src),
 		RuntimeLib = require(replicatedStorage['rbxts_include'].RuntimeLib),
 		StatusEffectUtil = require(replicatedStorage.TS['status-effect']['status-effect-util']).StatusEffectUtil,
 		StatusEffectMeta = require(replicatedStorage.TS['status-effect']['status-effect-type']).StatusEffectType,
 		SoundList = require(replicatedStorage.TS.sound['game-sound']).GameSound,
-		SettingsMeta = require(replicatedStorage.TS.settings['settings-meta']).SettingMeta,
 		SharedConstants = require(replicatedStorage.TS['shared-constants']).CpsConstants,
-		SoundManager = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).SoundManager,
+		AudioManager = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).AudioManager,
 		Store = require(lplr.PlayerScripts.TS.ui.store).ClientStore,
 		TeamUpgradeMeta = debug.getupvalue(require(replicatedStorage.TS.games.bedwars['team-upgrade']['team-upgrade-meta']).getTeamUpgradeMetaForQueue, 2),
 		UILayers = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).UILayers,
@@ -964,32 +1031,43 @@ run(function()
 	OldBreak = bedwars.BlockController.isBlockBreakable
 	OldHit = bedwars.BlockBreaker.hitBlock
 
-	Client.Get = function(self, remoteName)
-		local call = OldGet(self, remoteName)
-
-		if remoteName == 'SwordHit' then
-			return {
-				instance = call.instance,
-				SendToServer = function(_, attackTable, ...)
-					local selfpos = attackTable.validate.selfPosition.value
-					local targetpos = attackTable.validate.targetPosition.value
-					store.attackReach = ((selfpos - targetpos).Magnitude * 100) // 1 / 100
-					store.attackReachUpdate = tick() + 1
-
-					if Reach.Enabled or HitBoxes.Enabled then
-						attackTable.validate.raycast = attackTable.validate.raycast or {}
-						attackTable.validate.selfPosition.value += CFrame.lookAt(selfpos, targetpos).LookVector * math.max((selfpos - targetpos).Magnitude - 14.399, 0)
-					end
-
-					return call:SendToServer(attackTable, ...)
-				end
-			}
-		elseif remoteName == 'StepOnSnapTrap' and TrapDisabler.Enabled then
-			return {SendToServer = function() end}
-		end
-
-		return call
+-- Client.Get hook
+local OldGet = bedwars.Client.Get
+bedwars.Client.Get = function(self, remoteName)
+	if not remoteName then
+		return nil
 	end
+	local success, call = pcall(function()
+		return OldGet(self, remoteName)
+	end)
+	if not success then
+		return nil
+	end
+
+	if remoteName == 'SwordHit' then
+		return {
+			instance = call.instance,
+			SendToServer = function(_, attackTable, ...)
+				local selfpos = attackTable.validate.selfPosition.value
+				local targetpos = attackTable.validate.targetPosition.value
+				store.attackReach = ((selfpos - targetpos).Magnitude * 100) // 1 / 100
+				store.attackReachUpdate = tick() + 1
+
+				if Reach.Enabled or HitBoxes.Enabled then
+					attackTable.validate.raycast = attackTable.validate.raycast or {}
+					attackTable.validate.selfPosition.value += CFrame.lookAt(selfpos, targetpos).LookVector * math.max((selfpos - targetpos).Magnitude - 14.399, 0)
+				end
+
+				return call:SendToServer(attackTable, ...)
+			end
+		}
+	elseif remoteName == 'StepOnSnapTrap' and TrapDisabler.Enabled then
+		return {SendToServer = function() end}
+	end
+
+	return call
+end
+
 
 	--[[bedwars.BlockController.isBlockBreakable = function(self, breakTable, plr)
 		local obj = bedwars.BlockController:getStore():getBlockAt(breakTable.blockPosition)
@@ -1135,7 +1213,9 @@ run(function()
 
 						if blockhealthbar.blockHealth <= 0 then
 							bedwars.BlockBreaker.breakEffect:playBreak(dblock.Name, dpos, lplr)
-							bedwars.BlockBreaker.healthbarMaid:DoCleaning()
+							if bedwars.BlockBreaker.healthbarMaid then
+								bedwars.BlockBreaker.healthbarMaid:DoCleaning()
+							end
 							blockhealthbar.breakingBlockPosition = Vector3.zero
 						else
 							bedwars.BlockBreaker.breakEffect:playHit(dblock.Name, dpos, lplr)
@@ -1375,7 +1455,24 @@ run(function()
 	end)
 end)
 
-for _, v in {'AntiRagdoll', 'TriggerBot', 'SilentAim', 'AutoRejoin', 'Rejoin', 'Disabler', 'Timer', 'ServerHop', 'MouseTP', 'MurderMystery'} do
+local function getFunctionRange(func)
+	if gameengine.Custom then
+		return nil
+	end
+
+	local last = false
+	for _, v in debug.getconstants(func) do
+		if v == 'maxActivationDistance' then
+			last = true
+		elseif last then
+			return v and typeof(v) == 'number' and v or nil
+		end
+	end
+	return nil
+end
+getgenv().getFunctionRange = getFunctionRange
+
+for _, v in {'Jesus','Invisible', 'Waypoints', 'Wallhop','PlayerModel', 'AntiRagdoll', 'TriggerBot', 'SilentAim', 'AutoRejoin', 'Rejoin', 'Disabler', 'Timer', 'ServerHop', 'MouseTP', 'MurderMystery'} do
 	vape:Remove(v)
 end
 run(function()
@@ -1410,7 +1507,20 @@ run(function()
 							local angle = math.acos(localfacing:Dot((delta * Vector3.new(1, 0, 1)).Unit))
 							if angle >= (math.rad(AngleSlider.Value) / 2) then return end
 							targetinfo.Targets[ent] = tick() + 1
-							gameCamera.CFrame = gameCamera.CFrame:Lerp(CFrame.lookAt(gameCamera.CFrame.p, ent.RootPart.Position), (AimSpeed.Value + (StrafeIncrease.Enabled and (inputService:IsKeyDown(Enum.KeyCode.A) or inputService:IsKeyDown(Enum.KeyCode.D)) and 10 or 0)) * dt)
+							local function isDesertPotEntity(e)
+								local n = (e.Name or ''):lower()
+								if n:find('desert') and n:find('pot') then return true end
+								for _,d in pairs(e:GetDescendants()) do
+									local dn = (d.Name or ''):lower()
+									if dn:find('desert') and dn:find('pot') then return true end
+								end
+								return false
+							end
+							local targetPos = ent.RootPart.Position
+							if isDesertPotEntity(ent) then
+								targetPos = targetPos - Vector3.new(0, 1.5, 0)
+							end
+							gameCamera.CFrame = gameCamera.CFrame:Lerp(CFrame.lookAt(gameCamera.CFrame.p, targetPos), (AimSpeed.Value + (StrafeIncrease.Enabled and (inputService:IsKeyDown(Enum.KeyCode.A) or inputService:IsKeyDown(Enum.KeyCode.D)) and 10 or 0)) * dt)
 						end
 					end
 				end))
@@ -1612,11 +1722,6 @@ run(function()
 		Name = 'Sprint',
 		Function = function(callback)
 			if callback then
-				if inputService.TouchEnabled then 
-					pcall(function() 
-						lplr.PlayerGui.MobileUI['4'].Visible = false 
-					end) 
-				end
 				old = bedwars.SprintController.stopSprinting
 				bedwars.SprintController.stopSprinting = function(...)
 					local call = old(...)
@@ -1630,11 +1735,6 @@ run(function()
 				end))
 				bedwars.SprintController:stopSprinting()
 			else
-				if inputService.TouchEnabled then 
-					pcall(function() 
-						lplr.PlayerGui.MobileUI['4'].Visible = true 
-					end) 
-				end
 				bedwars.SprintController.stopSprinting = old
 				bedwars.SprintController:stopSprinting()
 			end
@@ -1653,7 +1753,7 @@ run(function()
 		Function = function(callback)
 			if callback then
 				repeat
-					local doAttack
+					local doAttack = false
 					if not bedwars.AppController:isLayerOpen(bedwars.UILayers.MAIN) then
 						if entitylib.isAlive and store.hand.toolType == 'sword' and bedwars.DaoController.chargingMaid == nil then
 							local attackRange = bedwars.ItemMeta[store.hand.tool.Name].sword.attackRange
@@ -1694,6 +1794,55 @@ run(function()
 		DefaultMax = 7
 	})
 end)
+
+-- Client.Get hook
+local OldGet = bedwars.Client.Get
+bedwars.Client.Get = function(self, remoteName)
+	-- Nil check for remoteName
+	if not remoteName then
+		return OldGet(self, remoteName)
+	end
+	
+	local success, call = pcall(function()
+		return OldGet(self, remoteName)
+	end)
+	
+	if not success or not call then
+		return OldGet(self, remoteName)
+	end
+
+	if remoteName == 'SwordHit' then
+		return {
+			instance = call.instance,
+			SendToServer = function(_, attackTable, ...)
+				-- Nil checks for attackTable
+				if not attackTable or not attackTable.validate then
+					return call:SendToServer(attackTable, ...)
+				end
+				
+				local selfpos = attackTable.validate.selfPosition and attackTable.validate.selfPosition.value
+				local targetpos = attackTable.validate.targetPosition and attackTable.validate.targetPosition.value
+				
+				if selfpos and targetpos then
+					store.attackReach = ((selfpos - targetpos).Magnitude * 100) // 1 / 100
+					store.attackReachUpdate = tick() + 1
+
+					if Reach.Enabled or HitBoxes.Enabled then
+						attackTable.validate.raycast = attackTable.validate.raycast or {}
+						attackTable.validate.selfPosition.value += CFrame.lookAt(selfpos, targetpos).LookVector * math.max((selfpos - targetpos).Magnitude - 14.399, 0)
+					end
+				end
+
+				return call:SendToServer(attackTable, ...)
+			end
+		}
+	elseif remoteName == 'StepOnSnapTrap' and TrapDisabler.Enabled then
+		return {SendToServer = function() end}
+	end
+
+	return call
+end
+
 	
 run(function()
 	local Velocity
@@ -1930,9 +2079,17 @@ run(function()
 	local WallCheck
 	local PopBalloons
 	local TP
+	local TPThreshold
+	local ProgressBar
+	local ProgressBarColor
+	local flyacprogressbarframe
+	local flyacprogressbarfill
+	local flyacprogressbartext
 	local rayCheck = RaycastParams.new()
 	rayCheck.RespectCanCollide = true
 	local up, down, old = 0, 0
+	local groundtime = tick()
+	local onground = false
 
 	Fly = vape.Categories.Blatant:CreateModule({
 		Name = 'Fly',
@@ -1940,6 +2097,9 @@ run(function()
 			frictionTable.Fly = callback or nil
 			updateVelocity()
 			if callback then
+				if flyacprogressbarframe and ProgressBar.Enabled then
+					flyacprogressbarframe.Visible = true
+				end
 				up, down, old = 0, 0, bedwars.BalloonController.deflateBalloon
 				bedwars.BalloonController.deflateBalloon = function() end
 				local tpTick, tpToggle, oldy = tick(), true
@@ -1956,9 +2116,47 @@ run(function()
 					if entitylib.isAlive and not InfiniteFly.Enabled and isnetworkowner(entitylib.character.RootPart) then
 						local flyAllowed = (lplr.Character:GetAttribute('InflatedBalloons') and lplr.Character:GetAttribute('InflatedBalloons') > 0) or store.matchState == 2
 						local mass = (1.5 + (flyAllowed and 6 or 0) * (tick() % 0.4 < 0.2 and -1 or 1)) + ((up + down) * VerticalValue.Value)
+						
+						-- Progress bar logic
+						if ProgressBar.Enabled and flyacprogressbarframe then
+							local newray = workspace:Raycast(entitylib.character.RootPart.Position, Vector3.new(0, -10, 0), rayCheck)
+							local currentOnground = newray and true or false
+							
+							if onground ~= currentOnground then
+								if not currentOnground then
+									groundtime = tick() + 2
+									if flyacprogressbarfill then
+										flyacprogressbarfill:TweenSize(UDim2.new(0, 0, 1, 0), Enum.EasingDirection.InOut, Enum.EasingStyle.Linear, 2, true)
+									end
+								else
+									if flyacprogressbarfill then
+										flyacprogressbarfill:TweenSize(UDim2.new(1, 0, 1, 0), Enum.EasingDirection.InOut, Enum.EasingStyle.Linear, 0, true)
+									end
+								end
+								onground = currentOnground
+							end
+							
+							if flyacprogressbartext then
+								flyacprogressbartext.Text = (currentOnground and "2s" or math.max(0, math.floor((groundtime - tick()) * 10) / 10).."s")
+							end
+						end
 						local root, moveDirection = entitylib.character.RootPart, entitylib.character.Humanoid.MoveDirection
 						local velo = getSpeed()
-						local destination = (moveDirection * math.max(Value.Value - velo, 0) * dt)
+						
+						-- Check if krystal kit is equipped and momentum is high
+						local krystalEquipped = lplr.Character:GetAttribute('PlayingAsKits') == 'glacial_skater'
+						local krystalMomentumHigh = false
+						if krystalEquipped then
+							if bedwars.GlacialSkaterController and bedwars.GlacialSkaterController.momentum then
+								krystalMomentumHigh = bedwars.GlacialSkaterController.momentum >= 100
+							elseif store.momentum then
+								krystalMomentumHigh = store.momentum >= 100
+							end
+						end
+						
+						-- Use 40 speed if krystal is equipped and momentum is high, otherwise use slider value
+						local speedValue = (krystalEquipped and krystalMomentumHigh) and 40 or Value.Value
+						local destination = (moveDirection * math.max(speedValue - velo, 0) * dt)
 						rayCheck.FilterDescendantsInstances = {lplr.Character, gameCamera, AntiFallPart}
 						rayCheck.CollisionGroup = root.CollisionGroup
 
@@ -1972,9 +2170,12 @@ run(function()
 						if not flyAllowed then
 							if tpToggle then
 								local airleft = (tick() - entitylib.character.AirTime)
-								if airleft > 2 then
+								local ray = workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), rayCheck)
+								local groundHeight = ray and ray.Position.Y or root.Position.Y
+								local heightAboveGround = root.Position.Y - groundHeight
+								
+								if airleft > 2 and heightAboveGround <= TPThreshold.Value then
 									if not oldy then
-										local ray = workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), rayCheck)
 										if ray and TP.Enabled then
 											tpToggle = false
 											oldy = root.Position.Y
@@ -2032,6 +2233,9 @@ run(function()
 						bedwars.BalloonController:deflateBalloon()
 					end
 				end
+				if flyacprogressbarframe then
+					flyacprogressbarframe.Visible = false
+				end
 			end
 		end,
 		ExtraText = function()
@@ -2069,7 +2273,88 @@ run(function()
 		Name = 'TP Down',
 		Default = true
 	})
+	TPThreshold = Fly:CreateSlider({
+		Name = 'TP Threshold',
+		Min = 5,
+		Max = 50,
+		Default = 10,
+		Suffix = ' studs',
+		Darker = true
+	})
+	ProgressBar = Fly:CreateToggle({
+		Name = 'Progress Bar',
+		Function = function(callback)
+			if callback then
+				if not flyacprogressbarframe then
+					flyacprogressbarframe = Instance.new("Frame")
+					flyacprogressbarframe.Name = "ProgressBarFrame"
+					flyacprogressbarframe.AnchorPoint = Vector2.new(0.5, 0)
+					flyacprogressbarframe.Position = UDim2.new(0.5, 0, 1, -200)
+					flyacprogressbarframe.Size = UDim2.new(0.2, 0, 0, 20)
+					flyacprogressbarframe.BackgroundTransparency = 0.5
+					flyacprogressbarframe.BorderSizePixel = 0
+					flyacprogressbarframe.BackgroundColor3 = Color3.new(0, 0, 0)
+					flyacprogressbarframe.Visible = false
+					flyacprogressbarframe.Parent = vape.gui
+					
+					local frameCorner = Instance.new("UICorner")
+					frameCorner.CornerRadius = UDim.new(0, 4)
+					frameCorner.Parent = flyacprogressbarframe
+					
+					flyacprogressbarfill = Instance.new("Frame")
+					flyacprogressbarfill.Name = "Fill"
+					flyacprogressbarfill.AnchorPoint = Vector2.new(0, 0)
+					flyacprogressbarfill.Position = UDim2.new(0, 0, 0, 0)
+					flyacprogressbarfill.Size = UDim2.new(1, 0, 1, 0)
+					flyacprogressbarfill.BackgroundTransparency = 0
+					flyacprogressbarfill.BorderSizePixel = 0
+					flyacprogressbarfill.BackgroundColor3 = Color3.fromHSV(ProgressBarColor.Hue, ProgressBarColor.Sat, ProgressBarColor.Value)
+					flyacprogressbarfill.Parent = flyacprogressbarframe
+					
+					local fillCorner = Instance.new("UICorner")
+					fillCorner.CornerRadius = UDim.new(0, 4)
+					fillCorner.Parent = flyacprogressbarfill
+					
+					local colorBrightness = (ProgressBarColor.Hue * ProgressBarColor.Sat * ProgressBarColor.Value) / 100
+					local textColor = colorBrightness > 0.5 and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+					
+					flyacprogressbartext = Instance.new("TextLabel")
+					flyacprogressbartext.Name = "Text"
+					flyacprogressbartext.Text = "2s"
+					flyacprogressbartext.Font = Enum.Font.Gotham
+					flyacprogressbartext.TextStrokeTransparency = 1
+					flyacprogressbartext.TextColor3 = textColor
+					flyacprogressbartext.TextSize = 14
+					flyacprogressbartext.Size = UDim2.new(1, 0, 1, 0)
+					flyacprogressbartext.BackgroundTransparency = 1
+					flyacprogressbartext.Position = UDim2.new(0, 0, 0, 0)
+					flyacprogressbartext.ZIndex = 2
+					flyacprogressbartext.Parent = flyacprogressbarframe
+				end
+				flyacprogressbarframe.Visible = true
+			else
+				if flyacprogressbarframe then
+					flyacprogressbarframe.Visible = false
+				end
+			end
+		end
+	})
+	ProgressBarColor = Fly:CreateColorSlider({
+		Name = 'Progress Color',
+		Function = function(hue, sat, val)
+			if flyacprogressbarfill then
+				flyacprogressbarfill.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
+			end
+			if flyacprogressbartext then
+				local colorBrightness = (hue * sat * val) / 100
+				local textColor = colorBrightness > 0.5 and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+				flyacprogressbartext.TextColor3 = textColor
+			end
+		end
+	})
 end)
+
+
 	
 run(function()
 	local Mode
@@ -2193,6 +2478,7 @@ run(function()
 	local ParticleColor2
 	local ParticleSize
 	local Face
+	local ServerRotations
 	local Animation
 	local AnimationMode
 	local AnimationSpeed
@@ -2272,8 +2558,20 @@ run(function()
 			return self[index]
 		end
 	})
+	local lastaccels = setmetatable({}, {
+		__index = function(self, index)
+			self[index] = {}
+			return self[index]
+		end
+	})
+	
 	local function getMultiplier(ent, root)
-		if #lastvelos[ent] > 18 then
+		if not root or not root.AssemblyLinearVelocity then
+			return Vector3.zero
+		end
+
+		-- Track more velocity samples for better accuracy
+		if #lastvelos[ent] > 30 then
 			table.remove(lastvelos[ent], 1)
 		end
 
@@ -2283,16 +2581,59 @@ run(function()
 		end
 		local delta = #lastvelos * (1/60)
 		table.insert(lastvelos[ent], newvelo)
+		
 		if delta <= 0 then
 			return velo
 		end
 		return (newvelo - (velo / (#lastvelos - 1)))
 	end
-	local function getPosition(ent, root)
-		local multi, pos = getMultiplier(ent, root), root.Position + (root.AssemblyLinearVelocity * (store.ping.total))
-		if #lastvelos > 1 then
-			pos = pos + (0.5 * multi * (store.ping.total * store.ping.total))
+	
+	local function getAcceleration(ent, root)
+		if not root or not root.AssemblyLinearVelocity then
+			return Vector3.zero
 		end
+
+		-- Track acceleration for better prediction
+		if #lastaccels[ent] > 20 then
+			table.remove(lastaccels[ent], 1)
+		end
+
+		local accel = getMultiplier(ent, root)
+		table.insert(lastaccels[ent], accel)
+		
+		if #lastaccels[ent] < 2 then
+			return Vector3.zero
+		end
+		
+		-- Calculate average acceleration
+		local totalAccel = Vector3.zero
+		for _, v in lastaccels[ent] do
+			totalAccel += v
+		end
+		return totalAccel / #lastaccels[ent]
+	end
+	
+	local function getPosition(ent, root)
+		if not root or not root.AssemblyLinearVelocity then
+			return root and root.Position or Vector3.zero
+		end
+
+		local ping = store.ping.total or 0
+		local velocity = root.AssemblyLinearVelocity
+		local acceleration = getAcceleration(ent, root)
+		
+		-- Improved prediction with acceleration
+		local pos = root.Position + (velocity * ping) + (0.5 * acceleration * (ping * ping))
+		
+		-- Account for gravity if target is airborne
+		local humanoid = ent.Humanoid
+		if humanoid then
+			local state = humanoid:GetState()
+			if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
+				pos = pos + (Vector3.new(0, -0.5 * workspace.Gravity * ping * ping, 0))
+			end
+		end
+		
 		return pos
 	end
 
@@ -2300,61 +2641,70 @@ run(function()
 		Name = 'Killaura',
 		Function = function(callback)
 			if callback then
-				if Animation.Enabled and not (identifyexecutor and table.find({'Argon', 'Delta'}, ({identifyexecutor()})[1])) then
-					local fake = {
-						Controllers = {
-							ViewmodelController = {
-								isVisible = function()
-									return not Attacking
-								end,
-								playAnimation = function(...)
-									if not Attacking then
-										bedwars.ViewmodelController:playAnimation(select(2, ...))
-									end
-								end
-							}
-						}
-					}
-					debug.setupvalue(oldSwing or bedwars.SwordController.playSwordEffect, 7, fake)
-					debug.setupvalue(bedwars.ScytheController.playLocalAnimation, 3, fake)
-
-					task.spawn(function()
-						local started = false
-						repeat
-							if Attacking then
-								if not armC0 then
-									armC0 = gameCamera.Viewmodel.RightHand.RightWrist.C0
-								end
-								local first = not started
-								started = true
-
-								if AnimationMode.Value == 'Random' then
-									anims.Random = {{CFrame = CFrame.Angles(math.rad(math.random(1, 360)), math.rad(math.random(1, 360)), math.rad(math.random(1, 360))), Time = 0.12}}
-								end
-
-								for _, v in anims[AnimationMode.Value] do
-									AnimTween = tweenService:Create(gameCamera.Viewmodel.RightHand.RightWrist, TweenInfo.new(first and (AnimationTween.Enabled and 0.001 or 0.1) or v.Time / AnimationSpeed.Value, Enum.EasingStyle.Linear), {
-										C0 = armC0 * v.CFrame
-									})
-									AnimTween:Play()
-									AnimTween.Completed:Wait()
-									first = false
-									if (not Killaura.Enabled) or (not Attacking) then break end
-								end
-							elseif started then
-								started = false
-								AnimTween = tweenService:Create(gameCamera.Viewmodel.RightHand.RightWrist, TweenInfo.new(AnimationTween.Enabled and 0.001 or 0.3, Enum.EasingStyle.Exponential), {
-									C0 = armC0
-								})
-								AnimTween:Play()
-							end
-
-							if not started then
-								task.wait()
-							end
-						until (not Killaura.Enabled) or (not Animation.Enabled)
+				-- Start continuous server rotation loop
+				local rotationConnection = nil
+				if ServerRotations.Enabled then
+					rotationConnection = runService.Heartbeat:Connect(function()
+						if not entitylib.isAlive then return end
+						if store.killauratarget and store.killauratarget.Character and store.killauratarget.RootPart and store.killauratarget.Humanoid and Attacking then
+							local selfpos = entitylib.character.RootPart.Position
+							local targetPos = store.killauratarget.RootPart.Position
+							
+							-- Calculate direction to target
+							local direction = (targetPos - selfpos).Unit
+							
+							-- Calculate pitch angle from direction (vertical tilt only)
+							local pitchAngle = math.asin(direction.Y)
+							
+							-- Get current CFrame and apply only pitch tilt
+							local currentCFrame = entitylib.character.RootPart.CFrame
+							local currentRotation = currentCFrame - currentCFrame.Position
+							local pitchRotation = CFrame.Angles(pitchAngle, 0, 0)
+							
+							-- Apply pitch to current rotation
+							entitylib.character.RootPart.CFrame = CFrame.new(selfpos) * pitchRotation * currentRotation
+						else
+							store.killauratarget = nil
+						end
 					end)
 				end
+
+				task.spawn(function()
+					local started = false
+					repeat
+						if Attacking then
+							if not armC0 then
+								armC0 = gameCamera.Viewmodel.RightHand.RightWrist.C0
+							end
+							local first = not started
+							started = true
+
+							if AnimationMode.Value == 'Random' then
+								anims.Random = {{CFrame = CFrame.Angles(math.rad(math.random(1, 360)), math.rad(math.random(1, 360)), math.rad(math.random(1, 360))), Time = 0.12}}
+							end
+
+							for _, v in anims[AnimationMode.Value] do
+								AnimTween = tweenService:Create(gameCamera.Viewmodel.RightHand.RightWrist, TweenInfo.new(first and (AnimationTween.Enabled and 0.001 or 0.1) or v.Time / AnimationSpeed.Value, Enum.EasingStyle.Linear), {
+									C0 = armC0 * v.CFrame
+								})
+								AnimTween:Play()
+								AnimTween.Completed:Wait()
+								first = false
+								if (not Killaura.Enabled) or (not Attacking) then break end
+							end
+						elseif started then
+							started = false
+							AnimTween = tweenService:Create(gameCamera.Viewmodel.RightHand.RightWrist, TweenInfo.new(AnimationTween.Enabled and 0.001 or 0.3, Enum.EasingStyle.Exponential), {
+								C0 = armC0
+							})
+							AnimTween:Play()
+						end
+
+						if not started then
+							task.wait()
+						end
+					until (not Killaura.Enabled) or (not Animation.Enabled)
+				end)
 
 				local swingCooldown = tick()
 				repeat
@@ -2379,6 +2729,11 @@ run(function()
 							local tinker = meta.displayName:find(' Chainsaw')
 
 							for _, v in plrs do
+								-- NIL CHECK: Ensure target is still valid
+								if not v or not v.Character or not v.RootPart or not v.Humanoid or (v.Humanoid.Health ~= nil and v.Humanoid.Health <= 0) then
+									continue
+								end
+
 								local delta = (v.RootPart.Position - selfpos)
 								local angle = math.acos(localfacing:Dot((delta * Vector3.new(1, 0, 1)).Unit))
 								if angle > (math.rad(AngleSlider.Value) / 2) then continue end
@@ -2392,6 +2747,7 @@ run(function()
 								if not Attacking then
 									Attacking = true
 									store.KillauraTarget = v
+									store.killauratarget = v -- Set current target for continuous rotation
 									if not Swing.Enabled and AnimDelay < tick() and not LegitAura.Enabled then
 										AnimDelay = tick() + math.max(SwingTime.Value, 0.11)
 										if tinker and lplr.Character:FindFirstChild('tinker') then
@@ -2412,94 +2768,161 @@ run(function()
 
 								if delta.Magnitude > AttackRange.Value then continue end
 								local actualRoot = v.Character.PrimaryPart
-								if actualRoot and (tick() - swingCooldown) >= (((Sync.Enabled and SwingTime.Value) or (tinker and 0.11 or 0.292)) - (store.ping.incoming / 100)) then
+								local pingOffset = (store.ping and store.ping.incoming and store.ping.incoming / 100) or 0
+								if actualRoot and (tick() - swingCooldown) >= (((Sync.Enabled and SwingTime.Value) or (tinker and 0.11 or 0.292)) - pingOffset) then
 									local dir = CFrame.lookAt(selfpos, actualRoot.Position).LookVector
 									local pos = selfpos + dir * math.max(delta.Magnitude - 14.399, 0)
+									
+									
 									bedwars.SwordController.lastAttack = workspace:GetServerTimeNow()
 									store.attackReach = (delta.Magnitude * 100) // 1 / 100
 									swingCooldown = tick()
 									store.attackReachUpdate = tick() + 1
 
-									AttackRemote:Fire('FireServer', {
-										weapon = sword.tool,
-										chargedAttack = {chargeRatio = 0},
-										entityInstance = v.Character,
-										validate = {
-											raycast = {
-												cameraPosition = {value = pos},
-												cursorDirection = {value = dir}
-											},
-											targetPosition = {value = getPosition(v.Character, actualRoot)},
-											selfPosition = {value = pos}
-										}
-									})
+									-- Wrap attack in pcall to prevent game crashes
+									local attackSuccess = pcall(function()
+										-- Nil checks for attack data
+										local targetPos = getPosition(v.Character, actualRoot)
+										if not targetPos then targetPos = actualRoot.Position end
+
+										AttackRemote:Fire('FireServer', {
+											weapon = sword.tool,
+											chargedAttack = {chargeRatio = 0},
+											entityInstance = v.Character,
+											validate = {
+												raycast = {
+													cameraPosition = {value = pos},
+													cursorDirection = {value = dir}
+												},
+												targetPosition = {value = targetPos},
+												selfPosition = {value = pos}
+											}
+										})
+									end)
+									
+									if not attackSuccess then
+										-- Attack failed, skip to next target
+										continue
+									end
 									if FastHits.Enabled and not fastHitPending and tick() > lastShot and not entitylib.Wallcheck(entitylib.character.RootPart.Position, actualRoot.Position, {gameCamera, lplr.Character, v.Character}) then
-										local projectiles = getProjectiles()
-										if #projectiles > 0 then
-											projectileIndex += 1
-											if not projectiles[projectileIndex] then
-												projectileIndex = 1
+										-- Pre-validation check before attempting Fast Hits
+										local canFastHit = true
+										
+										-- Validate all required data exists
+										if not v or not v.Character or not v.RootPart or not v.Humanoid then
+											canFastHit = false
+										elseif v.Humanoid.Health ~= nil and v.Humanoid.Health <= 0 then
+											canFastHit = false
+										elseif not v.RootPart.AssemblyLinearVelocity then
+											canFastHit = false
+										elseif not prediction or not prediction.SolveTrajectory then
+											canFastHit = false
+										elseif not bedwars.ProjectileController then
+											canFastHit = false
+										elseif not store.ping or store.ping.total == nil then
+											canFastHit = false
+										end
+										
+										if not canFastHit then
+											continue
+										end
+										
+										-- Wrap entire Fast Hits in pcall to prevent game crashes
+										local fastHitSuccess = pcall(function()
+											-- NIL CHECK: Ensure target is still valid before firing projectiles
+											if not v or not v.Character or not v.RootPart or not v.Humanoid or (v.Humanoid.Health ~= nil and v.Humanoid.Health <= 0) then
+												return
 											end
-											
-											local item, ammo, projectile, itemMeta = unpack(projectiles[projectileIndex])
-											if (tick() - store.total.ping) > (FireRates[item.itemType] or 0) then
-											local projmeta = bedwars.ProjectileMeta[projectile]
-											if not projmeta or type(projmeta.launchVelocity) ~= 'number' then continue end
-												local projSpeed, gravity = projmeta.launchVelocity, projmeta.gravitationalAcceleration or 196.2
-												local oldhotbar, oldtool = store.inventory.hotbarSlot, store.hand.tool
-												local hotbar = getHotbar(item.tool)
-												if hotbar then
-													switchItem(item.tool)
-													if Legit.Enabled then
-														hotbarSwitch(hotbar)
-													end
+
+											local projectiles = getProjectiles()
+											if #projectiles > 0 then
+												projectileIndex += 1
+												if not projectiles[projectileIndex] then
+													projectileIndex = 1
 												end
 												
-												local targetPosition = v.RootPart.Position
-												local shootPosition = (CFrame.new(selfpos, targetPosition) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
-												local calc = prediction.SolveTrajectory(shootPosition, projSpeed, gravity, targetPosition, v.RootPart.AssemblyLinearVelocity, workspace.Gravity, v.HipHeight, v.Jumping and 42.6 or nil, nil, v.Humanoid.FloorMaterial == Enum.Material.Air or math.abs(v.RootPart.AssemblyLinearVelocity.Y) > 0.01, v.RootPart.Position, v.RootPart, nil, true)
-												if calc then
-													local sdir, id = CFrame.lookAt(shootPosition, calc).LookVector, httpService:GenerateGUID(true)
+												local item, ammo, projectile, itemMeta = unpack(projectiles[projectileIndex])
+												local totalPing = store.total and store.total.ping or 0
+												if (tick() - totalPing) > (FireRates[item.itemType] or 0) then
+												local projmeta = bedwars.ProjectileMeta[projectile]
+												if not projmeta or type(projmeta.launchVelocity) ~= 'number' then return end
+													local projSpeed, gravity = projmeta.launchVelocity, projmeta.gravitationalAcceleration or 196.2
+													local oldhotbar, oldtool = store.inventory.hotbarSlot, store.hand.tool
+													local hotbar = getHotbar(item.tool)
+													if hotbar then
+														switchItem(item.tool)
+														if Legit.Enabled then
+															hotbarSwitch(hotbar)
+														end
+													end
+												
+													-- NIL CHECK: Ensure target is still valid before calculation
+													if not v or not v.Character or not v.RootPart or not v.Humanoid or v.Humanoid.Health <= 0 then
+														if oldtool then
+															switchItem(oldtool)
+														end
+														return
+													end
 
-													bedwars.ProjectileController:createLocalProjectile(itemMeta, ammo, projectile, shootPosition, id, sdir * projSpeed, {drawDurationSeconds = 1})
-													fastHitPending = true
-													FireRates[item.itemType] = tick() + (itemMeta.fireDelaySec or 0.1)
-													lastShot = tick() + FireRate.Value
-													task.spawn(function()
-														local res = projectileRemote:Fire('CallServer',
-															item.tool,
-															ammo,
-															projectile,
-															shootPosition,
-															pos,
-															sdir * projSpeed,
-															id,
-															{
-																drawDurationSeconds = 1, 
-																shotId = httpService:GenerateGUID(false)
-															},
-															workspace:GetServerTimeNow() - (store.ping.total / 10)
-														)
-														fastHitPending = false
-														if res and typeof(res) == 'Instance' and res.Parent then
-															res.Parent = replicatedStorage
-															local shoot = itemMeta.launchSound
-															shoot = shoot and shoot[math.random(1, #shoot)] or nil
-															if shoot then
-																bedwars.SoundManager:playSound(shoot)
+													local targetPosition = v.RootPart.Position
+													local shootPosition = (CFrame.new(selfpos, targetPosition) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
+												
+													-- Nil checks for trajectory calculation
+													local velocity = v.RootPart.AssemblyLinearVelocity or Vector3.zero
+													local hipHeight = v.HipHeight or 0
+													local isJumping = v.Jumping or false
+													local floorMaterial = v.Humanoid and v.Humanoid.FloorMaterial or Enum.Material.Air
+													local isAirborne = (floorMaterial == Enum.Material.Air) or (math.abs(velocity.Y) > 0.01)
+												
+													local calc = prediction.SolveTrajectory(shootPosition, projSpeed, gravity, targetPosition, velocity, workspace.Gravity, hipHeight, isJumping and 42.6 or 0, 0, isAirborne, v.RootPart.Position, v.RootPart, 0, true)
+													if calc then
+														local sdir, id = CFrame.lookAt(shootPosition, calc).LookVector, httpService:GenerateGUID(true)
+
+														bedwars.ProjectileController:createLocalProjectile(itemMeta, ammo, projectile, shootPosition, id, sdir * projSpeed, {drawDurationSeconds = 1})
+														fastHitPending = true
+														FireRates[item.itemType] = tick() + (itemMeta.fireDelaySec or 0.1)
+														lastShot = tick() + FireRate.Value
+														task.spawn(function()
+															local res = projectileRemote:Fire('CallServer',
+																item.tool,
+																ammo,
+																projectile,
+																shootPosition,
+																pos,
+																sdir * projSpeed,
+																id,
+																{
+																	drawDurationSeconds = 1, 
+																	shotId = httpService:GenerateGUID(false)
+																},
+																workspace:GetServerTimeNow() - ((store.ping and store.ping.total or 0) / 10)
+															)
+															fastHitPending = false
+															if res and typeof(res) == 'Instance' and res.Parent then
+																res.Parent = replicatedStorage
+																local shoot = itemMeta.launchSound
+																shoot = shoot and shoot[math.random(1, #shoot)] or nil
+																if shoot then
+																	bedwars.SoundManager:playSound(shoot)
+																end
 															end
+														end)
+													end
+													if oldtool then
+														switchItem(oldtool)
+													end
+													task.spawn(function()
+														if Legit.Enabled then
+															hotbarSwitch(oldhotbar)
 														end
 													end)
 												end
-												if oldtool then
-													switchItem(oldtool)
-												end
-												task.spawn(function()
-													if Legit.Enabled then
-														hotbarSwitch(oldhotbar)
-													end
-												end)
 											end
+										end)
+										
+										if not fastHitSuccess then
+											-- Fast hit failed, skip this target
+											continue
 										end
 									end
 								end
@@ -2508,16 +2931,20 @@ run(function()
 					end
 
 					for i, v in Boxes do
-						v.Adornee = attacked[i] and attacked[i].Entity.RootPart or nil
-						if v.Adornee then
-							v.Color3 = Color3.fromHSV(attacked[i].Check.Hue, attacked[i].Check.Sat, attacked[i].Check.Value)
-							v.Transparency = 1 - attacked[i].Check.Opacity
-						end
+						pcall(function()
+							v.Adornee = attacked[i] and attacked[i].Entity.RootPart or nil
+							if v.Adornee then
+								v.Color3 = Color3.fromHSV(attacked[i].Check.Hue, attacked[i].Check.Sat, attacked[i].Check.Value)
+								v.Transparency = 1 - attacked[i].Check.Opacity
+							end
+						end)
 					end
 
 					for i, v in Particles do
-						v.Position = attacked[i] and attacked[i].Entity.RootPart.Position or Vector3.new(9e9, 9e9, 9e9)
-						v.Parent = attacked[i] and gameCamera or nil
+						pcall(function()
+							v.Position = attacked[i] and attacked[i].Entity.RootPart.Position or Vector3.new(9e9, 9e9, 9e9)
+							v.Parent = attacked[i] and gameCamera or nil
+						end)
 					end
 
 					if Face.Enabled and attacked[1] then
@@ -2529,6 +2956,7 @@ run(function()
 				until not Killaura.Enabled
 			else
 				store.KillauraTarget = nil
+				store.killauratarget = nil -- Reset current target
 				for _, v in Boxes do
 					v.Adornee = nil
 				end
@@ -2622,8 +3050,12 @@ run(function()
 				FireRate.Object.Visible = callback
 				Whitelist.Object.Visible = callback
 			end)
+			-- Warn user about potential errors when enabling
+			if callback then
+				print("[Killaura] Fast Hits enabled - may cause game errors with projectile prediction")
+			end
 		end,
-		Tooltip = 'Deals more damage quicker using projectiles'
+		Tooltip = 'Deals more damage quicker using projectiles (may cause errors)'
 	})
 	Whitelist = Killaura:CreateTextList({
 		Name = 'Projectiles',
@@ -2782,6 +3214,11 @@ run(function()
 		Visible = false
 	})
 	Face = Killaura:CreateToggle({Name = 'Face target'})
+	ServerRotations = Killaura:CreateToggle({
+		Name = 'Server Rotations',
+		Default = false,
+		Tooltip = 'Rotates your character towards the target server-side'
+	})
 	Animation = Killaura:CreateToggle({
 		Name = 'Custom Animation',
 		Function = function(callback)
@@ -2834,15 +3271,17 @@ run(function()
 		Tooltip = 'Only attacks while swinging manually'
 	})
 end)
+
 	
 run(function()
 	local Value
 	local CameraDir
+	local NoItemRequired
 	local start
 	local JumpTick, JumpSpeed, Direction = tick(), 0
 	local projectileRemote = {InvokeServer = function() end}
 	task.spawn(function()
-		projectileRemote = bedwars.Client:Get(remotes.FireProjectile).instance
+		projectileRemote = bedwars.Handler:Get('ProjectileFire').Remote.instance
 	end)
 	
 	local function launchProjectile(item, pos, proj, speed, dir)
@@ -2857,7 +3296,7 @@ run(function()
 			local shoot = bedwars.ItemMeta[item.itemType].projectileSource.launchSound
 			shoot = shoot and shoot[math.random(1, #shoot)] or nil
 			if shoot then
-				bedwars.SoundManager:playSound(shoot)
+				bedwars.AudioManager:playAudio(shoot)
 			end
 		end
 	end
@@ -2877,7 +3316,7 @@ run(function()
 						switchItem(tool.tool)
 					end
 	
-					bedwars.Client:Get(remotes.CannonAim):SendToServer({
+					bedwars.Handler:Get(AimCannon):Fire('SendToServer', {
 						cannonBlockPos = blockpos,
 						lookVector = dir
 					})
@@ -2890,7 +3329,7 @@ run(function()
 	
 					task.delay(broken, function()
 						for _ = 1, 3 do
-							local call = bedwars.Client:Get(remotes.CannonLaunch):CallServer({cannonBlockPos = blockpos})
+							local call = bedwars.Handler:Get('LaunchSelfFromCannon'):Fire('CallServer', {cannonBlockPos = blockpos})
 							if call then
 								bedwars.breakBlock(block, true, true)
 								JumpSpeed = 5.25 * Value.Value
@@ -2970,6 +3409,14 @@ run(function()
 	LongJumpMethods.siege_tnt = LongJumpMethods.tnt
 	LongJumpMethods.pirate_gunpowder_barrel = LongJumpMethods.tnt
 	
+	-- Default jump method for when no item is required
+	local function defaultJump(_, _, dir)
+		JumpSpeed = Value.Value
+		JumpTick = tick() + 2.5
+		Direction = Vector3.new(dir.X, 0, dir.Z).Unit
+		entitylib.character.RootPart.Velocity = Vector3.zero
+	end
+	
 	LongJump = vape.Categories.Blatant:CreateModule({
 		Name = 'LongJump',
 		Function = function(callback)
@@ -3027,6 +3474,13 @@ run(function()
 					end
 				end))
 	
+				-- If No Item Required is enabled, use default jump
+				if NoItemRequired.Enabled then
+					task.spawn(defaultJump, nil, start, (CameraDir.Enabled and gameCamera or entitylib.character.RootPart).CFrame.LookVector)
+					return
+				end
+	
+				-- Otherwise check for items as normal
 				if store.hand and LongJumpMethods[store.hand.tool.Name] then
 					task.spawn(LongJumpMethods[store.hand.tool.Name], getItem(store.hand.tool.Name), start, (CameraDir.Enabled and gameCamera or entitylib.character.RootPart).CFrame.LookVector)
 					return
@@ -3062,7 +3516,13 @@ run(function()
 	CameraDir = LongJump:CreateToggle({
 		Name = 'Camera Direction'
 	})
+	NoItemRequired = LongJump:CreateToggle({
+		Name = 'No Item Required',
+		Default = false,
+		Tooltip = 'Allows LongJump to work without requiring the specific item'
+	})
 end)
+
 	
 run(function()
 	local NoFall
@@ -3132,7 +3592,10 @@ end)
 run(function()
 	local TargetPart
 	local Targets
+	local Sort
 	local FOV
+	local AutoCharge
+	local Aim = {}
 	local OtherProjectiles
 	local rayCheck = RaycastParams.new()
 	rayCheck.FilterType = Enum.RaycastFilterType.Include
@@ -3152,9 +3615,9 @@ run(function()
 						Players = Targets.Players.Enabled,
 						NPCs = Targets.NPCs.Enabled,
 						Wallcheck = Targets.Walls.Enabled,
-						Origin = entitylib.isAlive and (shootpos or entitylib.character.RootPart.Position) or Vector3.zero
+						Origin = entitylib.isAlive and (shootpos or entitylib.character.RootPart.Position) or Vector3.zero,
+						Sort = sortmethods[Sort.Value]
 					})
-	
 					if plr then
 						local pos = shootpos or self:getLaunchPosition(origin)
 						if not pos then
@@ -3162,6 +3625,10 @@ run(function()
 						end
 	
 						if (not OtherProjectiles.Enabled) and not projmeta.projectile:find('arrow') then
+							return old(...)
+						end
+	
+						if table.find(Blacklist.ListEnabled or {}, ((projmeta.projectile == 'glue_trap' or projmeta.projectile == 'glue_projectile') and 'gloop' or projmeta.projectile)) then
 							return old(...)
 						end
 	
@@ -3181,7 +3648,7 @@ run(function()
 							playerGravity = 6
 						end
 	
-						if plr.Player:GetAttribute('IsOwlTarget') then
+						if plr.Player and plr.Player:GetAttribute('IsOwlTarget') then
 							for _, owl in collectionService:GetTagged('Owl') do
 								if owl:GetAttribute('Target') == plr.Player.UserId and owl:GetAttribute('Status') == 2 then
 									playerGravity = 0
@@ -3190,15 +3657,15 @@ run(function()
 						end
 	
 						local newlook = CFrame.new(offsetpos, plr[TargetPart.Value].Position) * CFrame.new(projmeta.projectile == 'owl_projectile' and Vector3.zero or Vector3.new(bedwars.BowConstantsTable.RelX, bedwars.BowConstantsTable.RelY, bedwars.BowConstantsTable.RelZ))
-						local calc = prediction.SolveTrajectory(newlook.p, projSpeed, gravity, plr[TargetPart.Value].Position, projmeta.projectile == 'telepearl' and Vector3.zero or plr[TargetPart.Value].Velocity, playerGravity, plr.HipHeight, plr.Jumping and 42.6 or nil, rayCheck)
+						local calc = prediction.SolveTrajectory(newlook.p, projSpeed, gravity, plr[TargetPart.Value].Position, projmeta.projectile == 'telepearl' and Vector3.zero or plr[TargetPart.Value].Velocity, playerGravity, plr.HipHeight, plr.Jumping and 42.6 or nil, rayCheck, plr.Humanoid.FloorMaterial == Enum.Material.Air or math.abs(plr.RootPart.Velocity.Y) > 0.01, plr.RootPart.Position, plr.RootPart, nil, true)
 						if calc then
 							targetinfo.Targets[plr] = tick() + 1
 							return {
-								initialVelocity = CFrame.new(newlook.Position, calc).LookVector * projSpeed,
+								initialVelocity = (CFrame.new(newlook.Position, calc).LookVector * projSpeed) * ((AutoCharge.Enabled or not Aim.Enabled) and 1 or projmeta.velocityMultiplier),
 								positionFrom = offsetpos,
 								deltaT = lifetime,
 								gravitationalAcceleration = gravity,
-								drawDurationSeconds = 5
+								drawDurationSeconds = AutoCharge.Enabled and 5 or projmeta.drawDurationSeconds
 							}
 						end
 					end
@@ -3209,11 +3676,22 @@ run(function()
 				bedwars.ProjectileController.calculateImportantLaunchValues = old
 			end
 		end,
-		Tooltip = 'Silently adjusts your aim towards the enemy'
+		Tooltip = 'Automatically Adjusts Your Aim to your enemys.'
 	})
 	Targets = ProjectileAimbot:CreateTargets({
 		Players = true,
 		Walls = true
+	})
+	local methods = {'Distance', 'Damage'}
+	for i in sortmethods do
+		if not table.find(methods, i) then
+			table.insert(methods, i)
+		end
+	end
+	Sort = ProjectileAimbot:CreateDropdown({
+		Name = 'Target mode',
+		List = methods,
+		Default = 'Distance'
 	})
 	TargetPart = ProjectileAimbot:CreateDropdown({
 		Name = 'Part',
@@ -3225,127 +3703,201 @@ run(function()
 		Max = 1000,
 		Default = 1000
 	})
+	AutoCharge = ProjectileAimbot:CreateToggle({
+		Name = 'Auto Charge',
+		Function = function(callback)
+			if Aim.Object then
+				Aim.Object.Visible = callback
+			end
+		end,
+		Default = true,
+		Tooltip = 'Fully charges your bow, Allowing your projectile to deal more damage'
+	})
+	Aim = ProjectileAimbot:CreateToggle({
+		Name = 'Aim change',
+		Default = true,
+		Darker = true,
+		Tooltip = 'Changes your trajectory to match charge percentage.'
+	})
 	OtherProjectiles = ProjectileAimbot:CreateToggle({
 		Name = 'Other Projectiles',
 		Default = true
 	})
+	Blacklist = ProjectileAimbot:CreateTextList({
+		Name = 'Blacklist',
+		Default = {'telepearl'}
+	})
 end)
-	
+
 run(function()
-	local ProjectileAura
-	local Targets
-	local Range
-	local List
-	local rayCheck = RaycastParams.new()
-	rayCheck.FilterType = Enum.RaycastFilterType.Include
-	local projectileRemote = {InvokeServer = function() end}
-	local FireDelays = {}
-	task.spawn(function()
-		projectileRemote = bedwars.Client:Get(remotes.FireProjectile).instance
-	end)
-	
-	local function getAmmo(check)
-		for _, item in store.inventory.inventory.items do
-			if check.ammoItemTypes and table.find(check.ammoItemTypes, item.itemType) then
-				return item.itemType
-			end
-		end
-	end
-	
-	local function getProjectiles()
-		local items = {}
-		for _, item in store.inventory.inventory.items do
-			local proj = bedwars.ItemMeta[item.itemType].projectileSource
-			local ammo = proj and getAmmo(proj)
-			if ammo and table.find(List.ListEnabled, ammo) then
-				table.insert(items, {
-					item,
-					ammo,
-					proj.projectileType(ammo),
-					proj
-				})
-			end
-		end
-		return items
-	end
-	
-	ProjectileAura = vape.Categories.Blatant:CreateModule({
-		Name = 'ProjectileAura',
-		Function = function(callback)
-			if callback then
-				repeat
-					if (workspace:GetServerTimeNow() - bedwars.SwordController.lastAttack) > 0.5 then
-						local ent = entitylib.EntityPosition({
-							Part = 'RootPart',
-							Range = Range.Value,
-							Players = Targets.Players.Enabled,
-							NPCs = Targets.NPCs.Enabled,
-							Wallcheck = Targets.Walls.Enabled
-						})
-	
-						if ent then
-							local pos = entitylib.character.RootPart.Position
-							for _, data in getProjectiles() do
-								local item, ammo, projectile, itemMeta = unpack(data)
-								if (FireDelays[item.itemType] or 0) < tick() then
-									rayCheck.FilterDescendantsInstances = {workspace.Map}
-									local meta = bedwars.ProjectileMeta[projectile]
-									local projSpeed, gravity = meta.launchVelocity, meta.gravitationalAcceleration or 196.2
-									local calc = prediction.SolveTrajectory(pos, projSpeed, gravity, ent.RootPart.Position, ent.RootPart.Velocity, workspace.Gravity, ent.HipHeight, ent.Jumping and 42.6 or nil, rayCheck)
-									if calc then
-										targetinfo.Targets[ent] = tick() + 1
-										local switched = switchItem(item.tool)
-	
-										task.spawn(function()
-											local dir, id = CFrame.lookAt(pos, calc).LookVector, httpService:GenerateGUID(true)
-											local shootPosition = (CFrame.new(pos, calc) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
-											bedwars.ProjectileController:createLocalProjectile(meta, ammo, projectile, shootPosition, id, dir * projSpeed, {drawDurationSeconds = 1})
-											local res = projectileRemote:InvokeServer(item.tool, ammo, projectile, shootPosition, pos, dir * projSpeed, id, {drawDurationSeconds = 1, shotId = httpService:GenerateGUID(false)}, workspace:GetServerTimeNow() - 0.045)
-											if not res then
-												FireDelays[item.itemType] = tick()
-											else
-												local shoot = itemMeta.launchSound
-												shoot = shoot and shoot[math.random(1, #shoot)] or nil
-												if shoot then
-													bedwars.SoundManager:playSound(shoot)
-												end
-											end
-										end)
-	
-										FireDelays[item.itemType] = tick() + itemMeta.fireDelaySec
-										if switched then
-											task.wait(0.05)
-										end
-									end
-								end
-							end
-						end
-					end
-					task.wait(0.1)
-				until not ProjectileAura.Enabled
-			end
-		end,
-		Tooltip = 'Shoots people around you'
-	})
-	Targets = ProjectileAura:CreateTargets({
-		Players = true,
-		Walls = true
-	})
-	List = ProjectileAura:CreateTextList({
-		Name = 'Projectiles',
-		Default = {'arrow', 'snowball'}
-	})
-	Range = ProjectileAura:CreateSlider({
-		Name = 'Range',
-		Min = 1,
-		Max = 50,
-		Default = 50,
-		Suffix = function(val)
-			return val == 1 and 'stud' or 'studs'
-		end
-	})
+    local ProjectileAura
+    local FireRate
+    local Targets
+    local Range
+    local Sort
+    local List
+    local rayCheck = RaycastParams.new()
+    rayCheck.FilterType = Enum.RaycastFilterType.Include
+    local projectileRemote = { InvokeServer = function(self, ...) end }
+    local projectileCooldown = 0
+    local FireDelays = {}
+    task.spawn(function()
+    	projectileRemote = bedwars.Handler:Get('ProjectileFire').Remote.instance
+    end)
+    
+    local function getAmmo(check)
+    	for _, item in store.inventory.inventory.items do
+    		if check.ammoItemTypes and table.find(check.ammoItemTypes, item.itemType) then
+    			return item.itemType
+    		end
+    	end
+    	return nil
+    end
+    local function getProjectiles()
+    	local items = {}
+    	for _, item in store.inventory.inventory.items do
+    		local proj = bedwars.ItemMeta[item.itemType].projectileSource
+    		local ammo = proj and getAmmo(proj)
+    		if ammo and table.find(List.ListEnabled, ammo) then
+    			table.insert(items, {
+    				item,
+    				ammo,
+    				proj.projectileType(ammo),
+    				proj,
+    			})
+    		end
+    	end
+    	return items
+    end
+    
+    local function getTarget()
+    	local plrs = entitylib.AllPosition({
+    		Part = 'RootPart',
+    		Range = Range.Value,
+    		Sort = sortmethods[Sort.Value],
+    		Players = Targets.Players.Enabled,
+    		NPCs = Targets.NPCs.Enabled,
+    		Limit = 10
+    	})
+    	if #plrs > 0 then
+    		for _, v in plrs do
+    			if not Targets.Walls.Enabled or not entitylib.Wallcheck(entitylib.character.Head.Position, v.RootPart.Position, {gameCamera, lplr.Character, v.Character}) then
+    				return v
+    			end
+    		end
+    	end
+    	return nil
+    end
+    
+    ProjectileAura = vape.Categories.Blatant:CreateModule({
+    	Name = 'ProjectileAura',
+    	Function = function(callback)
+    		if callback then
+    			repeat
+    				if (workspace:GetServerTimeNow() - bedwars.SwordController.lastAttack) > 0.5 then
+    					local ent = getTarget()
+    					if ent then
+    						local pos = entitylib.character.RootPart.Position
+    						for _, data in getProjectiles() do
+    							local item, ammo, projectile, itemMeta = unpack(data)
+    							if (FireDelays[item.itemType] or 0) < tick() then
+    								rayCheck.FilterDescendantsInstances = {workspace.Map}
+    								local meta = bedwars.ProjectileMeta[projectile]
+    								local projSpeed, gravity = meta.launchVelocity, meta.gravitationalAcceleration or 196.2
+    
+    								targetinfo.Targets[ent] = tick() + 1
+														local switched = switchItem(item.tool)
+local targetRoot = ent and ent.RootPart
+local targetpos = (type(getPosition) == 'function' and getPosition(ent and (ent.Character or ent) or nil, targetRoot)) or (targetRoot and targetRoot.Position or pos)
+local calc = prediction and prediction.SolveTrajectory and prediction.SolveTrajectory(pos, projSpeed, gravity, targetpos, targetRoot and targetRoot.AssemblyLinearVelocity or Vector3.zero, workspace.Gravity, (ent and ent.HipHeight or 0) + 2, ent and ent.Jumping and 42.6 or nil, rayCheck)
+if calc then
+    									task.spawn(function()
+    										local dir, id = CFrame.lookAt(pos, calc).LookVector, httpService:GenerateGUID(true)
+    										local shootPosition = (CFrame.new(pos, calc) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
+    										projectileCooldown = 9e9
+    										local _, res = pcall(function() return projectileRemote:InvokeServer(
+    											item.tool,
+    											ammo,
+    											projectile,
+    											shootPosition,
+    											pos,
+    											dir * projSpeed,
+    											id,
+    											{ 
+    												drawDurationSeconds = 1, 
+    												shotId = httpService:GenerateGUID(false) 
+    											},
+    											workspace:GetServerTimeNow() - 0.045
+    										) end)
+    										projectileCooldown = tick()
+    										if not res then
+    											FireDelays[item.itemType] = tick()
+    										else
+    											--res.Parent = replicatedStorage
+    											local shoot = itemMeta.launchSound
+    											shoot = shoot and shoot[math.random(1, #shoot)] or nil
+    											if shoot then
+    											end
+    										end
+    									end)
+    
+    									FireDelays[item.itemType] = tick() + itemMeta.fireDelaySec
+    									if switched then
+    										repeat task.wait() until tick() > projectileCooldown
+    										if FireRate.Value > 0 then
+    											task.wait(FireRate.Value)
+    										end
+    									end
+    								end
+    							end
+    						end
+    					end
+    				end
+    				task.wait(0.012)
+    			until not ProjectileAura.Enabled
+    		end
+    	end,
+    	Tooltip = 'Shoots people around you',
+    })
+    Targets = ProjectileAura:CreateTargets({
+    	Players = true,
+    	Walls = true,
+    })
+    local methods = {'Damage', 'Distance'}
+    for i in sortmethods do
+    	if not table.find(methods, i) then
+    		table.insert(methods, i)
+    	end
+    end
+    Sort = ProjectileAura:CreateDropdown({
+    	Name = 'Target Mode',
+    	List = methods,
+    	Default = 'Distance'
+    })
+    List = ProjectileAura:CreateTextList({
+    	Name = 'Projectiles',
+    	Default = {'arrow', 'snowball'},
+    })
+    FireRate = ProjectileAura:CreateSlider({
+    	Name = 'Fire Rate',
+    	Min = 0,
+    	Max = 2,
+    	Default = 0.02,
+    	Decimal = 100,
+    	Suffix = 'seconds'
+    })
+    Range = ProjectileAura:CreateSlider({
+    	Name = 'Range',
+    	Min = 1,
+    	Max = 50,
+    	Default = 50,
+    	Suffix = function(val)
+    		return val == 1 and 'stud' or 'studs'
+    	end,
+    })
 end)
-	
+
+
 run(function()
 	local Speed
 	local Value
@@ -3373,7 +3925,20 @@ run(function()
 	
 						local root, velo = entitylib.character.RootPart, getSpeed()
 						local moveDirection = AntiFallDirection or entitylib.character.Humanoid.MoveDirection
-						local destination = (moveDirection * math.max(Value.Value - velo, 0) * dt)
+						
+						-- Check if krystal momentum is high (full stamina equivalent) only when Glacial Skater kit is equipped
+						local krystalMomentumHigh = false
+						if store.equippedKit == 'glacial_skater' then
+							if bedwars.GlacialSkaterController and bedwars.GlacialSkaterController.momentum then
+								krystalMomentumHigh = bedwars.GlacialSkaterController.momentum >= 100
+							elseif store.momentum then
+								krystalMomentumHigh = store.momentum >= 100
+							end
+						end
+						
+						-- Use 35 speed if krystal momentum is high, otherwise use slider value
+						local speedValue = krystalMomentumHigh and 35 or Value.Value
+						local destination = (moveDirection * math.max(speedValue - velo, 0) * dt)
 	
 						if WallCheck.Enabled then
 							rayCheck.FilterDescendantsInstances = {lplr.Character, gameCamera}
@@ -3423,6 +3988,7 @@ run(function()
 		Darker = true
 	})
 end)
+
 	
 run(function()
 	local BedESP
@@ -3617,435 +4183,6 @@ run(function()
 end)
 	
 run(function()
-	local NameTags
-	local Targets
-	local Color
-	local Background
-	local DisplayName
-	local Health
-	local Distance
-	local Equipment
-	local DrawingToggle
-	local Scale
-	local FontOption
-	local Teammates
-	local DistanceCheck
-	local DistanceLimit
-	local Strings, Sizes, Reference = {}, {}, {}
-	local Folder = Instance.new('Folder')
-	Folder.Parent = vape.gui
-	local methodused
-	
-	local Added = {
-		Normal = function(ent)
-			if not Targets.Players.Enabled and ent.Player then return end
-			if not Targets.NPCs.Enabled and ent.NPC then return end
-			if Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
-	
-			local nametag = Instance.new('TextLabel')
-			Strings[ent] = ent.Player and whitelist:tag(ent.Player, true, true)..(DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or ent.Character.Name
-	
-			if Health.Enabled then
-				local healthColor = Color3.fromHSV(math.clamp(ent.Health / ent.MaxHealth, 0, 1) / 2.5, 0.89, 0.75)
-				Strings[ent] = Strings[ent]..' <font color="rgb('..tostring(math.floor(healthColor.R * 255))..','..tostring(math.floor(healthColor.G * 255))..','..tostring(math.floor(healthColor.B * 255))..')">'..math.round(ent.Health)..'</font>'
-			end
-	
-			if Distance.Enabled then
-				Strings[ent] = '<font color="rgb(85, 255, 85)">[</font><font color="rgb(255, 255, 255)">%s</font><font color="rgb(85, 255, 85)">]</font> '..Strings[ent]
-			end
-	
-			if Equipment.Enabled then
-				for i, v in {'Hand', 'Helmet', 'Chestplate', 'Boots', 'Kit'} do
-					local Icon = Instance.new('ImageLabel')
-					Icon.Name = v
-					Icon.Size = UDim2.fromOffset(30, 30)
-					Icon.Position = UDim2.fromOffset(-60 + (i * 30), -30)
-					Icon.BackgroundTransparency = 1
-					Icon.Image = ''
-					Icon.Parent = nametag
-				end
-			end
-	
-			nametag.TextSize = 14 * Scale.Value
-			nametag.FontFace = FontOption.Value
-			local size = getfontsize(removeTags(Strings[ent]), nametag.TextSize, nametag.FontFace, Vector2.new(100000, 100000))
-			nametag.Name = ent.Player and ent.Player.Name or ent.Character.Name
-			nametag.Size = UDim2.fromOffset(size.X + 8, size.Y + 7)
-			nametag.AnchorPoint = Vector2.new(0.5, 1)
-			nametag.BackgroundColor3 = Color3.new()
-			nametag.BackgroundTransparency = Background.Value
-			nametag.BorderSizePixel = 0
-			nametag.Visible = false
-			nametag.Text = Strings[ent]
-			nametag.TextColor3 = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-			nametag.RichText = true
-			nametag.Parent = Folder
-			Reference[ent] = nametag
-		end,
-		Drawing = function(ent)
-			if not Targets.Players.Enabled and ent.Player then return end
-			if not Targets.NPCs.Enabled and ent.NPC then return end
-			if Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
-	
-			local nametag = {}
-			nametag.BG = Drawing.new('Square')
-			nametag.BG.Filled = true
-			nametag.BG.Transparency = 1 - Background.Value
-			nametag.BG.Color = Color3.new()
-			nametag.BG.ZIndex = 1
-			nametag.Text = Drawing.new('Text')
-			nametag.Text.Size = 15 * Scale.Value
-			nametag.Text.Font = 0
-			nametag.Text.ZIndex = 2
-			Strings[ent] = ent.Player and whitelist:tag(ent.Player, true)..(DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or ent.Character.Name
-	
-			if Health.Enabled then
-				Strings[ent] = Strings[ent]..' '..math.round(ent.Health)
-			end
-	
-			if Distance.Enabled then
-				Strings[ent] = '[%s] '..Strings[ent]
-			end
-	
-			nametag.Text.Text = Strings[ent]
-			nametag.Text.Color = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-			nametag.BG.Size = Vector2.new(nametag.Text.TextBounds.X + 8, nametag.Text.TextBounds.Y + 7)
-			Reference[ent] = nametag
-		end
-	}
-	
-	local Removed = {
-		Normal = function(ent)
-			local v = Reference[ent]
-			if v then
-				Reference[ent] = nil
-				Strings[ent] = nil
-				Sizes[ent] = nil
-				v:Destroy()
-			end
-		end,
-		Drawing = function(ent)
-			local v = Reference[ent]
-			if v then
-				Reference[ent] = nil
-				Strings[ent] = nil
-				Sizes[ent] = nil
-				for _, obj in v do
-					pcall(function()
-						obj.Visible = false
-						obj:Remove()
-					end)
-				end
-			end
-		end
-	}
-	
-	local Updated = {
-		Normal = function(ent)
-			local nametag = Reference[ent]
-			if nametag then
-				Sizes[ent] = nil
-				Strings[ent] = ent.Player and whitelist:tag(ent.Player, true, true)..(DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or ent.Character.Name
-	
-				if Health.Enabled then
-					local healthColor = Color3.fromHSV(math.clamp(ent.Health / ent.MaxHealth, 0, 1) / 2.5, 0.89, 0.75)
-					Strings[ent] = Strings[ent]..' <font color="rgb('..tostring(math.floor(healthColor.R * 255))..','..tostring(math.floor(healthColor.G * 255))..','..tostring(math.floor(healthColor.B * 255))..')">'..math.round(ent.Health)..'</font>'
-				end
-	
-				if Distance.Enabled then
-					Strings[ent] = '<font color="rgb(85, 255, 85)">[</font><font color="rgb(255, 255, 255)">%s</font><font color="rgb(85, 255, 85)">]</font> '..Strings[ent]
-				end
-	
-				if Equipment.Enabled and store.inventories[ent.Player] then
-					local kit = ent.Player:GetAttribute('PlayingAsKit')
-					local inventory = store.inventories[ent.Player]
-					nametag.Hand.Image = bedwars.getIcon(inventory.hand or {itemType = ''}, true)
-					nametag.Helmet.Image = bedwars.getIcon(inventory.armor[4] or {itemType = ''}, true)
-					nametag.Chestplate.Image = bedwars.getIcon(inventory.armor[5] or {itemType = ''}, true)
-					nametag.Boots.Image = bedwars.getIcon(inventory.armor[6] or {itemType = ''}, true)
-					nametag.Kit.Image = kit and kit ~= 'none' and bedwars.BedwarsKitMeta[kit].renderImage or ''
-				end
-	
-				local size = getfontsize(removeTags(Strings[ent]), nametag.TextSize, nametag.FontFace, Vector2.new(100000, 100000))
-				nametag.Size = UDim2.fromOffset(size.X + 8, size.Y + 7)
-				nametag.Text = Strings[ent]
-			end
-		end,
-		Drawing = function(ent)
-			local nametag = Reference[ent]
-			if nametag then
-				if vape.ThreadFix then
-					setthreadidentity(8)
-				end
-				Sizes[ent] = nil
-				Strings[ent] = ent.Player and whitelist:tag(ent.Player, true)..(DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or ent.Character.Name
-	
-				if Health.Enabled then
-					Strings[ent] = Strings[ent]..' '..math.round(ent.Health)
-				end
-	
-				if Distance.Enabled then
-					Strings[ent] = '[%s] '..Strings[ent]
-					nametag.Text.Text = entitylib.isAlive and string.format(Strings[ent], math.floor((entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude)) or Strings[ent]
-				else
-					nametag.Text.Text = Strings[ent]
-				end
-	
-				nametag.BG.Size = Vector2.new(nametag.Text.TextBounds.X + 8, nametag.Text.TextBounds.Y + 7)
-				nametag.Text.Color = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-			end
-		end
-	}
-	
-	local ColorFunc = {
-		Normal = function(hue, sat, val)
-			local color = Color3.fromHSV(hue, sat, val)
-			for i, v in Reference do
-				v.TextColor3 = entitylib.getEntityColor(i) or color
-			end
-		end,
-		Drawing = function(hue, sat, val)
-			local color = Color3.fromHSV(hue, sat, val)
-			for i, v in Reference do
-				v.Text.Color = entitylib.getEntityColor(i) or color
-			end
-		end
-	}
-	
-	local Loop = {
-		Normal = function()
-			for ent, nametag in Reference do
-				if DistanceCheck.Enabled then
-					local distance = entitylib.isAlive and (entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude or math.huge
-					if distance < DistanceLimit.ValueMin or distance > DistanceLimit.ValueMax then
-						nametag.Visible = false
-						continue
-					end
-				end
-	
-				local headPos, headVis = gameCamera:WorldToViewportPoint(ent.RootPart.Position + Vector3.new(0, ent.HipHeight + 1, 0))
-				nametag.Visible = headVis
-				if not headVis then
-					continue
-				end
-	
-				if Distance.Enabled then
-					local mag = entitylib.isAlive and math.floor((entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude) or 0
-					if Sizes[ent] ~= mag then
-						nametag.Text = string.format(Strings[ent], mag)
-						local ize = getfontsize(removeTags(nametag.Text), nametag.TextSize, nametag.FontFace, Vector2.new(100000, 100000))
-						nametag.Size = UDim2.fromOffset(ize.X + 8, ize.Y + 7)
-						Sizes[ent] = mag
-					end
-				end
-				nametag.Position = UDim2.fromOffset(headPos.X, headPos.Y)
-			end
-		end,
-		Drawing = function()
-			for ent, nametag in Reference do
-				if DistanceCheck.Enabled then
-					local distance = entitylib.isAlive and (entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude or math.huge
-					if distance < DistanceLimit.ValueMin or distance > DistanceLimit.ValueMax then
-						nametag.Text.Visible = false
-						nametag.BG.Visible = false
-						continue
-					end
-				end
-	
-				local headPos, headVis = gameCamera:WorldToViewportPoint(ent.RootPart.Position + Vector3.new(0, ent.HipHeight + 1, 0))
-				nametag.Text.Visible = headVis
-				nametag.BG.Visible = headVis
-				if not headVis then
-					continue
-				end
-	
-				if Distance.Enabled then
-					local mag = entitylib.isAlive and math.floor((entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude) or 0
-					if Sizes[ent] ~= mag then
-						nametag.Text.Text = string.format(Strings[ent], mag)
-						nametag.BG.Size = Vector2.new(nametag.Text.TextBounds.X + 8, nametag.Text.TextBounds.Y + 7)
-						Sizes[ent] = mag
-					end
-				end
-				nametag.BG.Position = Vector2.new(headPos.X - (nametag.BG.Size.X / 2), headPos.Y - nametag.BG.Size.Y)
-				nametag.Text.Position = nametag.BG.Position + Vector2.new(4, 3)
-			end
-		end
-	}
-	
-	NameTags = vape.Categories.Render:CreateModule({
-		Name = 'NameTags',
-		Function = function(callback)
-			if callback then
-				methodused = DrawingToggle.Enabled and 'Drawing' or 'Normal'
-				if Removed[methodused] then
-					NameTags:Clean(entitylib.Events.EntityRemoved:Connect(Removed[methodused]))
-				end
-				if Added[methodused] then
-					for _, v in entitylib.List do
-						if Reference[v] then
-							Removed[methodused](v)
-						end
-						Added[methodused](v)
-					end
-					NameTags:Clean(entitylib.Events.EntityAdded:Connect(function(ent)
-						if Reference[ent] then
-							Removed[methodused](ent)
-						end
-						Added[methodused](ent)
-					end))
-				end
-				if Updated[methodused] then
-					NameTags:Clean(entitylib.Events.EntityUpdated:Connect(Updated[methodused]))
-					for _, v in entitylib.List do
-						Updated[methodused](v)
-					end
-				end
-				if ColorFunc[methodused] then
-					NameTags:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
-						ColorFunc[methodused](Color.Hue, Color.Sat, Color.Value)
-					end))
-				end
-				if Loop[methodused] then
-					NameTags:Clean(runService.RenderStepped:Connect(Loop[methodused]))
-				end
-			else
-				if Removed[methodused] then
-					for i in Reference do
-						Removed[methodused](i)
-					end
-				end
-			end
-		end,
-		Tooltip = 'Renders nametags on entities through walls.'
-	})
-	Targets = NameTags:CreateTargets({
-		Players = true,
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
-	})
-	FontOption = NameTags:CreateFont({
-		Name = 'Font',
-		Blacklist = 'Arial',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
-	})
-	Color = NameTags:CreateColorSlider({
-		Name = 'Player Color',
-		Function = function(hue, sat, val)
-			if NameTags.Enabled and ColorFunc[methodused] then
-				ColorFunc[methodused](hue, sat, val)
-			end
-		end
-	})
-	Scale = NameTags:CreateSlider({
-		Name = 'Scale',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
-		Default = 1,
-		Min = 0.1,
-		Max = 1.5,
-		Decimal = 10
-	})
-	Background = NameTags:CreateSlider({
-		Name = 'Transparency',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
-		Default = 0.5,
-		Min = 0,
-		Max = 1,
-		Decimal = 10
-	})
-	Health = NameTags:CreateToggle({
-		Name = 'Health',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
-	})
-	Distance = NameTags:CreateToggle({
-		Name = 'Distance',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
-	})
-	Equipment = NameTags:CreateToggle({
-		Name = 'Equipment',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
-	})
-	DisplayName = NameTags:CreateToggle({
-		Name = 'Use Displayname',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
-		Default = true
-	})
-	Teammates = NameTags:CreateToggle({
-		Name = 'Priority Only',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
-		Default = true
-	})
-	DrawingToggle = NameTags:CreateToggle({
-		Name = 'Drawing',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
-	})
-	DistanceCheck = NameTags:CreateToggle({
-		Name = 'Distance Check',
-		Function = function(callback)
-			DistanceLimit.Object.Visible = callback
-		end
-	})
-	DistanceLimit = NameTags:CreateTwoSlider({
-		Name = 'Player Distance',
-		Min = 0,
-		Max = 256,
-		DefaultMin = 0,
-		DefaultMax = 64,
-		Darker = true,
-		Visible = false
-	})
-end)
-	
-run(function()
 	local StorageESP
 	local List
 	local Background
@@ -4233,7 +4370,7 @@ run(function()
 			if entitylib.isAlive then
 				local localPosition = entitylib.character.RootPart.Position
 				for _, v in objs do
-					if InfiniteFly.Enabled or not AutoKit.Enabled then break end
+					if (vape.Modules.InfiniteFly or {}).Enabled or not AutoKit.Enabled then break end
 					local part = not v:IsA('Model') and v or v.PrimaryPart
 					if part and (part.Position - localPosition).Magnitude <= (not Legit.Enabled and specific and math.huge or range) then
 						func(v)
@@ -4254,7 +4391,7 @@ run(function()
 							local BatteryInfo = bedwars.BatteryEffectsController:getBatteryInfo(i)
 							if not BatteryInfo or BatteryInfo.activateTime >= workspace:GetServerTimeNow() or BatteryInfo.consumeTime + 0.1 >= workspace:GetServerTimeNow() then continue end
 							BatteryInfo.consumeTime = workspace:GetServerTimeNow()
-							bedwars.Client:Get(remotes.ConsumeBattery):SendToServer({batteryId = i})
+							bedwars.Handler:Get('ConsumeBattery'):Fire('SendToServer', {batteryId = i})
 						end
 					end
 				end
@@ -4263,12 +4400,12 @@ run(function()
 		end,
 		beekeeper = function()
 			kitCollection('bee', function(v)
-				bedwars.Client:Get(remotes.BeePickup):SendToServer({beeId = v:GetAttribute('BeeId')})
+				bedwars.Handler:Get('PickUpBee'):Fire('SendToServer', {beeId = v:GetAttribute('BeeId')})
 			end, 18, false)
 		end,
 		bigman = function()
 			kitCollection('treeOrb', function(v)
-				if bedwars.Client:Get(remotes.ConsumeTreeOrb):CallServer({treeOrbSecret = v:GetAttribute('TreeOrbSecret')}) then
+				if bedwars.Handler:Get('ConsumeTreeOrb'):Fire('CallServer', {treeOrbSecret = v:GetAttribute('TreeOrbSecret')}) then
 					v:Destroy()
 				end
 			end, 12, false)
@@ -4322,7 +4459,7 @@ run(function()
 				local self, block = ...
 	
 				if block:GetAttribute('PlacedByUserId') == lplr.UserId and (block.Position - entitylib.character.RootPart.Position).Magnitude < 30 then
-					task.spawn(bedwars.breakBlock, block, false, nil, true)
+					task.spawn(bedwars.breakBlock, block, false)
 				end
 	
 				return unpack(res)
@@ -4336,16 +4473,16 @@ run(function()
 			kitCollection('KaliyahPunchInteraction', function(v)
 				bedwars.DragonSlayerController:deleteEmblem(v)
 				bedwars.DragonSlayerController:playPunchAnimation(Vector3.zero)
-				bedwars.Client:Get(remotes.KaliyahPunch):SendToServer({
+				bedwars.Handler:Get('RequestDragonPunch'):Fire('SendToServer', {
 					target = v
 				})
 			end, 18, true)
 		end,
 		farmer_cletus = function()
 			kitCollection('HarvestableCrop', function(v)
-				if bedwars.Client:Get(remotes.HarvestCrop):CallServer({position = bedwars.BlockController:getBlockPosition(v.Position)}) then
+				if bedwars.Handler:Get('HarvestCrop'):Fire('CallServer', {position = bedwars.BlockController:getBlockPosition(v.Position)}) then
 					bedwars.GameAnimationUtil:playAnimation(lplr.Character, bedwars.AnimationType.PUNCH)
-					bedwars.SoundManager:playSound(bedwars.SoundList.CROP_HARVEST)
+					bedwars.AudioManager:playAudio(bedwars.SoundList.CROP_HARVEST)
 				end
 			end, 10, false)
 		end,
@@ -4367,7 +4504,7 @@ run(function()
 	
 				if (workspace:GetServerTimeNow() - self.lastLaunch) < 0.4 then
 					if block:GetAttribute('PlacedByUserId') == lplr.UserId and (block.Position - entitylib.character.RootPart.Position).Magnitude < 30 then
-						task.spawn(bedwars.breakBlock, block, false, nil, true)
+						task.spawn(bedwars.breakBlock, block, false)
 					end
 				end
 	
@@ -4380,7 +4517,7 @@ run(function()
 		end,
 		hannah = function()
 			kitCollection('HannahExecuteInteraction', function(v)
-				local billboard = bedwars.Client:Get(remotes.HannahKill):CallServer({
+				local billboard = bedwars.Handler:Get('HannahPromptTrigger'):Fire('CallServer', {
 					user = lplr,
 					victimEntity = v
 				}) and v:FindFirstChild('Hannah Execution Icon')
@@ -4398,7 +4535,7 @@ run(function()
 		grim_reaper = function()
 			kitCollection(bedwars.GrimReaperController.soulsByPosition, function(v)
 				if entitylib.isAlive and lplr.Character:GetAttribute('Health') <= (lplr.Character:GetAttribute('MaxHealth') / 4) and (not lplr.Character:GetAttribute('GrimReaperChannel')) then
-					bedwars.Client:Get(remotes.ConsumeSoul):CallServer({
+					bedwars.Handler:Get('ConsumeGrimReaperSoul'):Fire('CallServer', {
 						secret = v:GetAttribute('GrimReaperSoulSecret')
 					})
 				end
@@ -4420,7 +4557,7 @@ run(function()
 				end
 	
 				if ent and getItem('guitar') then
-					bedwars.Client:Get(remotes.GuitarHeal):SendToServer({
+					bedwars.Handler:Get('GuitarHeal'):Fire('SendToServer', {
 						healTarget = ent.Character
 					})
 				end
@@ -4430,14 +4567,14 @@ run(function()
 		end,
 		metal_detector = function()
 			kitCollection('hidden-metal', function(v)
-				bedwars.Client:Get(remotes.PickupMetal):SendToServer({
+				bedwars.Handler:Get('CollectCollectableEntity'):Fire('SendToServer', {
 					id = v:GetAttribute('Id')
 				})
 			end, 20, false)
 		end,
 		miner = function()
 			kitCollection('petrified-player', function(v)
-				bedwars.Client:Get(remotes.MinerDig):SendToServer({
+				bedwars.Handler:Get('DestroyPetrifiedPlayer'):Fire('SendToServer', {
 					petrifyId = v:GetAttribute('PetrifyId')
 				})
 			end, 6, true)
@@ -4445,7 +4582,7 @@ run(function()
 		pinata = function()
 			kitCollection(lplr.Name..':pinata', function(v)
 				if getItem('candy') then
-					bedwars.Client:Get(remotes.DepositPinata):CallServer(v)
+					bedwars.Handler:Get('DepositCoins'):Fire('CallServer', v)
 				end
 			end, 6, true)
 		end,
@@ -4473,7 +4610,7 @@ run(function()
 					local shootDir = CFrame.lookAt(localPosition, plr.RootPart.Position).LookVector
 					localPosition += shootDir * math.max((localPosition - plr.RootPart.Position).Magnitude - 16, 0)
 	
-					bedwars.Client:Get(remotes.SummonerClawAttack):SendToServer({
+					bedwars.Handler:Get('SummonerClawAttackRequest'):Fire('SendToServer', {
 						position = localPosition,
 						direction = shootDir,
 						clientTime = workspace:GetServerTimeNow()
@@ -4488,7 +4625,7 @@ run(function()
 			local flapped
 	
 			bedwars.VoidDragonController.flapWings = function(self)
-				if not flapped and bedwars.Client:Get(remotes.DragonFly):CallServer() then
+				if not flapped and bedwars.Handler:Get('DragonFlap'):Fire('CallServer') then
 					local modifier = bedwars.SprintController:getMovementStatusModifier():addModifier({
 						blockSprint = true,
 						constantSpeedMultiplier = 2
@@ -4514,7 +4651,7 @@ run(function()
 					})
 	
 					if plr then
-						bedwars.Client:Get(remotes.DragonBreath):SendToServer({
+						bedwars.Handler:Get('DragonBreath'):Fire('SendToServer', {
 							player = lplr,
 							targetPoint = plr.RootPart.Position
 						})
@@ -4535,7 +4672,7 @@ run(function()
 					})
 	
 					if plr and plr.Character ~= lastTarget then
-						if not bedwars.Client:Get(remotes.WarlockTarget):CallServer({
+						if not bedwars.Handler:Get('WarlockLinkTarget'):Fire('CallServer', {
 							target = plr.Character
 						}) then
 							plr = nil
@@ -4553,7 +4690,7 @@ run(function()
 		wizard = function()
 			repeat
 				local ability = lplr:GetAttribute('WizardAbility')
-				if ability and bedwars.AbilityController:canUseAbility(ability) then
+				if ability and bedwars.AbilityController:canUseAbility(ability, {disableBlockedAbilityAlert = true}) then
 					local plr = entitylib.EntityPosition({
 						Range = 50,
 						Part = 'RootPart',
@@ -4584,16 +4721,21 @@ run(function()
 		Tooltip = 'Automatically uses kit abilities.'
 	})
 	Legit = AutoKit:CreateToggle({Name = 'Legit Range'})
+	local function kitName(kit)
+		local meta = bedwars.BedwarsKitMeta[kit]
+		return meta and meta.name or kit
+	end
+	
 	local sortTable = {}
 	for i in AutoKitFunctions do
 		table.insert(sortTable, i)
 	end
 	table.sort(sortTable, function(a, b)
-		return bedwars.BedwarsKitMeta[a].name < bedwars.BedwarsKitMeta[b].name
+		return kitName(a) < kitName(b)
 	end)
 	for _, v in sortTable do
 		Toggles[v] = AutoKit:CreateToggle({
-			Name = bedwars.BedwarsKitMeta[v].name,
+			Name = kitName(v),
 			Default = true
 		})
 	end
@@ -4601,46 +4743,106 @@ end)
 	
 run(function()
 	local AutoPearl
+	local Legit
+	local Back
+	local Check
+	local LandCheck
+	local BackDelay
+	local Limit
+	
 	local rayCheck = RaycastParams.new()
 	rayCheck.RespectCanCollide = true
-	local projectileRemote = {InvokeServer = function() end}
-	task.spawn(function()
-		projectileRemote = bedwars.Client:Get(remotes.FireProjectile).instance
-	end)
+	rayCheck.FilterType = Enum.RaycastFilterType.Include
 	
 	local function firePearl(pos, spot, item)
+		local hotbar, old = getHotbar(item.tool), store.hand
+	
 		switchItem(item.tool)
+		if Legit.Enabled and hotbar then
+			hotbarSwitch(hotbar)
+		end
+	
 		local meta = bedwars.ProjectileMeta.telepearl
 		local calc = prediction.SolveTrajectory(pos, meta.launchVelocity, meta.gravitationalAcceleration, spot, Vector3.zero, workspace.Gravity, 0, 0)
+		local landed = false
 	
 		if calc then
 			local dir = CFrame.lookAt(pos, calc).LookVector * meta.launchVelocity
-			bedwars.ProjectileController:createLocalProjectile(meta, 'telepearl', 'telepearl', pos, nil, dir, {drawDurationSeconds = 1})
-			projectileRemote:InvokeServer(item.tool, 'telepearl', 'telepearl', pos, pos, dir, httpService:GenerateGUID(true), {drawDurationSeconds = 1, shotId = httpService:GenerateGUID(false)}, workspace:GetServerTimeNow() - 0.045)
+			local projectile = bedwars.ProjectileController:createLocalProjectile(meta, 'telepearl', 'telepearl', pos, nil, dir, {drawDurationSeconds = 1})
+			local res = bedwars.Handler:Get('ProjectileFire'):Fire('CallServer',
+				item.tool,
+				'telepearl',
+				'telepearl',
+				pos,
+				pos,
+				dir,
+				httpService:GenerateGUID(true),
+				{
+		drawDurationSeconds = 1,
+		shotId = httpService:GenerateGUID(false)
+		},
+				workspace:GetServerTimeNow() - 0.045
+			)
+			task.spawn(function()
+				local timeout = tick() + 10
+				repeat
+					task.wait()
+				until not AutoPearl.Enabled or not projectile or not projectile.Parent or tick() >= timeout
+				landed = true
+			end)
+			if res then
+				res.Parent = replicatedStorage
+			end
+		else
+			landed = true
 		end
 	
-		if store.hand then
-			switchItem(store.hand.tool)
+		if Back.Enabled and LandCheck.Enabled then
+			repeat
+				task.wait()
+			until landed or not AutoPearl.Enabled
 		end
+		if Back.Enabled and old and old.tool then
+			task.wait(BackDelay:GetRandomValue())
+			switchItem(old.tool)
+			if Legit.Enabled and getHotbar(old.tool) then
+				hotbarSwitch(getHotbar(old.tool))
+			end
+		end
+	end
+	
+	local function findNearGround(origin)
+		for _, v in {Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1)} do
+			for i = 1, 24 do
+				local ray = workspace:Raycast((origin.Position + (Vector3.yAxis * 3)) + (v * i), Vector3.new(0, -60, 0), rayCheck)
+				if ray then
+					return ray.Position
+				end
+			end
+		end
+		return nil
 	end
 	
 	AutoPearl = vape.Categories.Utility:CreateModule({
 		Name = 'AutoPearl',
 		Function = function(callback)
 			if callback then
-				local check
+				local check, lasty
 				repeat
-					if entitylib.isAlive then
+					if entitylib.isAlive and (not Limit.Enabled or store.hand.tool and store.hand.tool.Name == 'telepearl') then
 						local root = entitylib.character.RootPart
 						local pearl = getItem('telepearl')
-						rayCheck.FilterDescendantsInstances = {lplr.Character, gameCamera, AntiFallPart}
+						rayCheck.FilterDescendantsInstances = {store.map}
 						rayCheck.CollisionGroup = root.CollisionGroup
+	
+						if entitylib.character.Humanoid.FloorMaterial ~= Enum.Material.Air then
+							lasty = root.CFrame
+						end
 	
 						if pearl and root.Velocity.Y < -100 and not workspace:Raycast(root.Position, Vector3.new(0, -200, 0), rayCheck) then
 							if not check then
 								check = true
-								local ground = getNearGround(20)
-	
+								local ground = findNearGround(root.CFrame + Vector3.new(0, 40, 0)) or findNearGround(lasty and lasty + Vector3.new(0, 5, 0) or root.CFrame)
 								if ground then
 									firePearl(root.Position, ground, pearl)
 								end
@@ -4655,50 +4857,90 @@ run(function()
 		end,
 		Tooltip = 'Automatically throws a pearl onto nearby ground after\nfalling a certain distance.'
 	})
+	Legit = AutoPearl:CreateToggle({
+		Name = 'Legit Switch',
+		Tooltip = 'Visualizes the switching clientside',
+		Default = true
+	})
+	Back = AutoPearl:CreateToggle({
+		Name = 'Switch back',
+		Default = true,
+		Function = function(callback)
+			if BackDelay then
+				BackDelay.Object.Visible = callback
+			end
+			if LandCheck then
+				LandCheck.Object.Visible = callback
+			end
+		end,
+		Tooltip = 'Switches back to the last slot before pearl'
+	})
+	LandCheck = AutoPearl:CreateToggle({
+		Name = 'Only after landed',
+		Tooltip = 'Only switches back after your pearl landed',
+		Darker = true
+	})
+	Check = AutoPearl:CreateToggle({
+		Name = 'Pearl check',
+		Tooltip = 'Doesn\'t throw a pearl if ur already pearling',
+		Default = true
+	})
+	BackDelay = AutoPearl:CreateTwoSlider({
+		Name = 'Switch Back Delay',
+		Min = 0,
+		Max = 2,
+		DefaultMin = 0.1,
+		DefaultMax = 0.2,
+		Darker = true
+	})
+	Limit = AutoPearl:CreateToggle({
+		Name = 'Limit to item',
+		Tooltip = 'Only throws pearl when holding a pearl'
+	})
 end)
 	
 run(function()
-	local AutoPlay
-	local Random
-	
-	local function isEveryoneDead()
-		return #bedwars.Store:getState().Party.members <= 0
-	end
-	
-	local function joinQueue()
-		if not bedwars.Store:getState().Game.customMatch and bedwars.Store:getState().Party.leader.userId == lplr.UserId and bedwars.Store:getState().Party.queueState == 0 then
-			if Random.Enabled then
-				local listofmodes = {}
-				for i, v in bedwars.QueueMeta do
-					if not v.disabled and not v.voiceChatOnly and not v.rankCategory then 
-						table.insert(listofmodes, i) 
-					end
-				end
-				bedwars.QueueController:joinQueue(listofmodes[math.random(1, #listofmodes)])
-			else
-				bedwars.QueueController:joinQueue(store.queueType)
-			end
-		end
-	end
-	
-	AutoPlay = vape.Categories.Utility:CreateModule({
-		Name = 'AutoPlay',
-		Function = function(callback)
-			if callback then
-				AutoPlay:Clean(vapeEvents.EntityDeathEvent.Event:Connect(function(deathTable)
-					if deathTable.finalKill and deathTable.entityInstance == lplr.Character and isEveryoneDead() and store.matchState ~= 2 then
-						joinQueue()
-					end
-				end))
-				AutoPlay:Clean(vapeEvents.MatchEndEvent.Event:Connect(joinQueue))
-			end
-		end,
-		Tooltip = 'Automatically queues after the match ends.'
-	})
-	Random = AutoPlay:CreateToggle({
-		Name = 'Random',
-		Tooltip = 'Chooses a random mode'
-	})
+    local AutoPlay
+    local Random
+    
+    local function isEveryoneDead()
+        return #bedwars.Store:getState().Party.members <= 0
+    end
+    
+    local function joinQueue()
+        if not bedwars.Store:getState().Game.customMatch and bedwars.Store:getState().Party.leader.userId == lplr.UserId and bedwars.Store:getState().Party.queueState == 0 then
+            if Random.Enabled then
+                local listofmodes = {}
+                for i, v in bedwars.QueueMeta do
+                    if not v.disabled and not v.voiceChatOnly and not v.rankCategory then 
+                        table.insert(listofmodes, i) 
+                    end
+                end
+                bedwars.QueueController:joinQueue(listofmodes[math.random(1, #listofmodes)])
+            else
+                bedwars.QueueController:joinQueue(store.queueType)
+            end
+        end
+    end
+    
+    AutoPlay = vape.Categories.Utility:CreateModule({
+        Name = 'AutoPlay',
+        Function = function(callback)
+            if callback then
+                AutoPlay:Clean(vapeEvents.EntityDeathEvent.Event:Connect(function(deathTable)
+                    if deathTable.finalKill and deathTable.entityInstance == lplr.Character and isEveryoneDead() and store.matchState ~= 2 then
+                        joinQueue()
+                    end
+                end))
+                AutoPlay:Clean(vapeEvents.MatchEndEvent.Event:Connect(joinQueue))
+            end
+        end,
+        Tooltip = 'Automatically queues after the match ends.'
+    })
+    Random = AutoPlay:CreateToggle({
+        Name = 'Random',
+        Tooltip = 'Chooses a random mode'
+    })
 end)
 	
 run(function()
@@ -4938,69 +5180,6 @@ run(function()
 end)
 	
 run(function()
-	local PickupRange
-	local Range
-	local Network
-	local Lower
-	
-	PickupRange = vape.Categories.Utility:CreateModule({
-		Name = 'PickupRange',
-		Function = function(callback)
-			if callback then
-				local items = collection('ItemDrop', PickupRange)
-				repeat
-					if entitylib.isAlive then
-						local localPosition = entitylib.character.RootPart.Position
-						for _, v in items do
-							if tick() - (v:GetAttribute('ClientDropTime') or 0) < 2 then continue end
-							if isnetworkowner(v) and Network.Enabled and entitylib.character.Humanoid.Health > 0 then 
-								v.CFrame = CFrame.new(localPosition - Vector3.new(0, 3, 0)) 
-							end
-							
-							if (localPosition - v.Position).Magnitude <= Range.Value then
-								if Lower.Enabled and (localPosition.Y - v.Position.Y) < (entitylib.character.HipHeight - 1) then continue end
-								task.spawn(function()
-									bedwars.Client:Get(remotes.PickupItem):CallServerAsync({
-										itemDrop = v
-									}):andThen(function(suc)
-										if suc and bedwars.SoundList then
-											bedwars.SoundManager:playSound(bedwars.SoundList.PICKUP_ITEM_DROP)
-											local sound = bedwars.ItemMeta[v.Name].pickUpOverlaySound
-											if sound then
-												bedwars.SoundManager:playSound(sound, {
-													position = v.Position,
-													volumeMultiplier = 0.9
-												})
-											end
-										end
-									end)
-								end)
-							end
-						end
-					end
-					task.wait(0.1)
-				until not PickupRange.Enabled
-			end
-		end,
-		Tooltip = 'Picks up items from a farther distance'
-	})
-	Range = PickupRange:CreateSlider({
-		Name = 'Range',
-		Min = 1,
-		Max = 10,
-		Default = 10,
-		Suffix = function(val) 
-			return val == 1 and 'stud' or 'studs' 
-		end
-	})
-	Network = PickupRange:CreateToggle({
-		Name = 'Network TP',
-		Default = true
-	})
-	Lower = PickupRange:CreateToggle({Name = 'Feet Check'})
-end)
-	
-run(function()
 	local RavenTP
 	
 	RavenTP = vape.Categories.Utility:CreateModule({
@@ -5043,177 +5222,219 @@ run(function()
 end)
 	
 run(function()
-	local Scaffold
-	local Expand
-	local Tower
-	local Downwards
-	local Diagonal
-	local LimitItem
-	local Mouse
-	local adjacent, lastpos, label = {}, Vector3.zero
-	
-	for x = -3, 3, 3 do
-		for y = -3, 3, 3 do
-			for z = -3, 3, 3 do
-				local vec = Vector3.new(x, y, z)
-				if vec ~= Vector3.zero then
-					table.insert(adjacent, vec)
-				end
-			end
-		end
-	end
-	
-	local function nearCorner(poscheck, pos)
-		local startpos = poscheck - Vector3.new(3, 3, 3)
-		local endpos = poscheck + Vector3.new(3, 3, 3)
-		local check = poscheck + (pos - poscheck).Unit * 100
-		return Vector3.new(math.clamp(check.X, startpos.X, endpos.X), math.clamp(check.Y, startpos.Y, endpos.Y), math.clamp(check.Z, startpos.Z, endpos.Z))
-	end
-	
-	local function blockProximity(pos)
-		local mag, returned = 60
-		local tab = getBlocksInPoints(bedwars.BlockController:getBlockPosition(pos - Vector3.new(21, 21, 21)), bedwars.BlockController:getBlockPosition(pos + Vector3.new(21, 21, 21)))
-		for _, v in tab do
-			local blockpos = nearCorner(v, pos)
-			local newmag = (pos - blockpos).Magnitude
-			if newmag < mag then
-				mag, returned = newmag, blockpos
-			end
-		end
-		table.clear(tab)
-		return returned
-	end
-	
-	local function checkAdjacent(pos)
-		for _, v in adjacent do
-			if getPlacedBlock(pos + v) then
-				return true
-			end
-		end
-		return false
-	end
-	
-	local function getScaffoldBlock()
-		if store.hand.toolType == 'block' then
-			return store.hand.tool.Name, store.hand.amount
-		elseif (not LimitItem.Enabled) then
-			local wool, amount = getWool()
-			if wool then
-				return wool, amount
-			else
-				for _, item in store.inventory.inventory.items do
-					if bedwars.ItemMeta[item.itemType].block then
-						return item.itemType, item.amount
-					end
-				end
-			end
-		end
-	
-		return nil, 0
-	end
-	
-	Scaffold = vape.Categories.Utility:CreateModule({
-		Name = 'Scaffold',
-		Function = function(callback)
-			if label then
-				label.Visible = callback
-			end
-	
-			if callback then
-				repeat
-					if entitylib.isAlive then
-						local wool, amount = getScaffoldBlock()
-	
-						if Mouse.Enabled then
-							if not inputService:IsMouseButtonPressed(0) then
-								wool = nil
-							end
-						end
-	
-						if label then
-							amount = amount or 0
-							label.Text = amount..' <font color="rgb(170, 170, 170)">(Scaffold)</font>'
-							label.TextColor3 = Color3.fromHSV((amount / 128) / 2.8, 0.86, 1)
-						end
-	
-						if wool then
-							local root = entitylib.character.RootPart
-							if Tower.Enabled and inputService:IsKeyDown(Enum.KeyCode.Space) and (not inputService:GetFocusedTextBox()) then
-								root.Velocity = Vector3.new(root.Velocity.X, 38, root.Velocity.Z)
-							end
-	
-							for i = Expand.Value, 1, -1 do
-								local currentpos = roundPos(root.Position - Vector3.new(0, entitylib.character.HipHeight + (Downwards.Enabled and inputService:IsKeyDown(Enum.KeyCode.LeftShift) and 4.5 or 1.5), 0) + entitylib.character.Humanoid.MoveDirection * (i * 3))
-								if Diagonal.Enabled then
-									if math.abs(math.round(math.deg(math.atan2(-entitylib.character.Humanoid.MoveDirection.X, -entitylib.character.Humanoid.MoveDirection.Z)) / 45) * 45) % 90 == 45 then
-										local dt = (lastpos - currentpos)
-										if ((dt.X == 0 and dt.Z ~= 0) or (dt.X ~= 0 and dt.Z == 0)) and ((lastpos - root.Position) * Vector3.new(1, 0, 1)).Magnitude < 2.5 then
-											currentpos = lastpos
-										end
-									end
-								end
-	
-								local block, blockpos = getPlacedBlock(currentpos)
-								if not block then
-									blockpos = checkAdjacent(blockpos * 3) and blockpos * 3 or blockProximity(currentpos)
-									if blockpos then
-										task.spawn(bedwars.placeBlock, blockpos, wool, false)
-									end
-								end
-								lastpos = currentpos
-							end
-						end
-					end
-	
-					task.wait(0.03)
-				until not Scaffold.Enabled
-			else
-				Label = nil
-			end
-		end,
-		Tooltip = 'Helps you make bridges/scaffold walk.'
-	})
-	Expand = Scaffold:CreateSlider({
-		Name = 'Expand',
-		Min = 1,
-		Max = 6
-	})
-	Tower = Scaffold:CreateToggle({
-		Name = 'Tower',
-		Default = true
-	})
-	Downwards = Scaffold:CreateToggle({
-		Name = 'Downwards',
-		Default = true
-	})
-	Diagonal = Scaffold:CreateToggle({
-		Name = 'Diagonal',
-		Default = true
-	})
-	LimitItem = Scaffold:CreateToggle({Name = 'Limit to items'})
-	Mouse = Scaffold:CreateToggle({Name = 'Require mouse down'})
-	Count = Scaffold:CreateToggle({
-		Name = 'Block Count',
-		Function = function(callback)
-			if callback then
-				label = Instance.new('TextLabel')
-				label.Size = UDim2.fromOffset(100, 20)
-				label.Position = UDim2.new(0.5, 6, 0.5, 60)
-				label.BackgroundTransparency = 1
-				label.AnchorPoint = Vector2.new(0.5, 0)
-				label.Text = '0'
-				label.TextColor3 = Color3.new(0, 1, 0)
-				label.TextSize = 18
-				label.RichText = true
-				label.Font = Enum.Font.Arial
-				label.Visible = Scaffold.Enabled
-				label.Parent = vape.gui
-			else
-				label:Destroy()
-				label = nil
-			end
-		end
-	})
+    local Scaffold
+    local Expand
+    local Tower
+    local Downwards
+    local Diagonal
+    local LimitItem
+    local Mouse
+    local adjacent, lastpos, label = {}, Vector3.zero
+    
+    for x = -3, 3, 3 do
+        for y = -3, 3, 3 do
+            for z = -3, 3, 3 do
+                local vec = Vector3.new(x, y, z)
+                if vec ~= Vector3.zero then
+                    table.insert(adjacent, vec)
+                end
+            end
+        end
+    end
+    
+    local function nearCorner(poscheck, pos)
+        local startpos = poscheck - Vector3.new(3, 3, 3)
+        local endpos = poscheck + Vector3.new(3, 3, 3)
+        local check = poscheck + (pos - poscheck).Unit * 100
+        return Vector3.new(math.clamp(check.X, startpos.X, endpos.X), math.clamp(check.Y, startpos.Y, endpos.Y), math.clamp(check.Z, startpos.Z, endpos.Z))
+    end
+    
+    local function blockProximity(pos)
+        local mag, returned = 60, nil
+        local tab = getBlocksInPoints(bedwars.BlockController:getBlockPosition(pos - Vector3.new(21, 21, 21)), bedwars.BlockController:getBlockPosition(pos + Vector3.new(21, 21, 21)))
+        for _, v in tab do
+            local blockpos = nearCorner(v, pos)
+            local newmag = (pos - blockpos).Magnitude
+            if newmag < mag then
+                mag, returned = newmag, blockpos
+            end
+        end
+        table.clear(tab)
+        return returned
+    end
+    
+    local function checkAdjacent(pos)
+        for _, v in adjacent do
+            if getPlacedBlock(pos + v) then
+                return true
+            end
+        end
+        return false
+    end
+    
+    local function getScaffoldBlock()
+        if store.hand.toolType == 'block' then
+            return store.hand.tool.Name, store.hand.amount
+        elseif (not LimitItem.Enabled) then
+            local wool, amount = getWool()
+            if wool then
+                return wool, amount
+            else
+                for _, item in store.inventory.inventory.items do
+                    if bedwars.ItemMeta[item.itemType].block then
+                        return item.itemType, item.amount
+                    end
+                end
+            end
+        end
+    
+        return nil, 0
+    end
+    
+    Scaffold = vape.Categories.Utility:CreateModule({
+        Name = 'Scaffold',
+        Function = function(callback)
+            if label then
+                label.Visible = callback
+            end
+    
+            if callback then
+                repeat
+                    if entitylib.isAlive then
+                        local wool, amount = getScaffoldBlock()
+    
+                        if Mouse.Enabled then
+                            if not inputService:IsMouseButtonPressed(0) then
+                                wool = nil
+                            end
+                        end
+    
+                        if label then
+                            amount = amount or 0
+                            label.Count.Text = 'Amount: <b><font color="rgb(146, 99, 247)">' .. tostring(amount) .. '</font></b>'
+                            if wool then
+                                local blockImage = nil
+                                if bedwars.ItemMeta[wool] and bedwars.ItemMeta[wool].image then
+                                    blockImage = bedwars.ItemMeta[wool].image
+                                end
+                                if blockImage and blockImage ~= label.IconBackground.Icon.Image then
+                                    label.IconBackground.Icon.Image = blockImage
+                                end
+                            end
+                        end
+    
+                        if wool then
+                            local root = entitylib.character.RootPart
+                            if Tower.Enabled and inputService:IsKeyDown(Enum.KeyCode.Space) and (not inputService:GetFocusedTextBox()) then
+                                root.Velocity = Vector3.new(root.Velocity.X, 38, root.Velocity.Z)
+                            end
+    
+                            for i = Expand.Value, 1, -1 do
+                                local currentpos = roundPos(root.Position - Vector3.new(0, entitylib.character.HipHeight + (Downwards.Enabled and inputService:IsKeyDown(Enum.KeyCode.LeftShift) and 4.5 or 1.5), 0) + entitylib.character.Humanoid.MoveDirection * (i * 3))
+                                if Diagonal.Enabled then
+                                    if math.abs(math.round(math.deg(math.atan2(-entitylib.character.Humanoid.MoveDirection.X, -entitylib.character.Humanoid.MoveDirection.Z)) / 45) * 45) % 90 == 45 then
+                                        local dt = (lastpos - currentpos)
+                                        if ((dt.X == 0 and dt.Z ~= 0) or (dt.X ~= 0 and dt.Z == 0)) and ((lastpos - root.Position) * Vector3.new(1, 0, 1)).Magnitude < 2.5 then
+                                            currentpos = lastpos
+                                        end
+                                    end
+                                end
+    
+                                local block, blockpos = getPlacedBlock(currentpos)
+                                if not block then
+                                    blockpos = checkAdjacent(blockpos * 3) and blockpos * 3 or blockProximity(currentpos)
+                                    if blockpos then
+                                        task.spawn(bedwars.placeBlock, blockpos, wool, false)
+                                    end
+                                end
+                                lastpos = currentpos
+                            end
+                        end
+                    end
+    
+                    task.wait(0.03)
+                until not Scaffold.Enabled
+            else
+                Label = nil
+            end
+        end,
+        Tooltip = 'Helps you make bridges/scaffold walk.'
+    })
+    Expand = Scaffold:CreateSlider({
+        Name = 'Expand',
+        Min = 1,
+        Max = 6
+    })
+    Tower = Scaffold:CreateToggle({
+        Name = 'Tower',
+        Default = true
+    })
+    Downwards = Scaffold:CreateToggle({
+        Name = 'Downwards',
+        Default = true
+    })
+    Diagonal = Scaffold:CreateToggle({
+        Name = 'Diagonal',
+        Default = true
+    })
+    LimitItem = Scaffold:CreateToggle({Name = 'Limit to items'})
+    Mouse = Scaffold:CreateToggle({Name = 'Require mouse down'})
+    Count = Scaffold:CreateToggle({
+        Name = 'Block Count',
+        Function = function(callback)
+            if callback then
+                label = Instance.new('Frame')
+                label.Size = UDim2.fromOffset(150, 44)
+                label.Position = UDim2.new(0.5, 0, 1, -100)
+                label.BackgroundColor3 = Color3.fromRGB(119, 60, 247)
+                label.BackgroundTransparency = 0.2
+                label.AnchorPoint = Vector2.new(0.5, 1)
+                label.Visible = Scaffold.Enabled
+                label.Parent = vape.gui
+                
+                local corner = Instance.new('UICorner')
+                corner.CornerRadius = UDim.new(0, 12)
+                corner.Parent = label
+                
+                local iconBackground = Instance.new('Frame')
+                iconBackground.Name = 'IconBackground'
+                iconBackground.Size = UDim2.fromOffset(36, 36)
+                iconBackground.Position = UDim2.new(0, 4, 0.5, 0)
+                iconBackground.AnchorPoint = Vector2.new(0, 0.5)
+                iconBackground.BackgroundColor3 = Color3.fromRGB(80, 40, 166) 
+                iconBackground.Parent = label
+                
+                local iconCorner = Instance.new('UICorner')
+                iconCorner.CornerRadius = UDim.new(0, 10)
+                iconCorner.Parent = iconBackground
+                
+                local icon = Instance.new('ImageLabel')
+                icon.Name = 'Icon'
+                icon.Size = UDim2.fromOffset(24, 24)
+                icon.Position = UDim2.new(0.5, 0, 0.5, 0)
+                icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                icon.BackgroundTransparency = 1
+                icon.Image = 'rbxassetid://7072702986'
+                icon.Parent = iconBackground
+                
+                local countLabel = Instance.new('TextLabel')
+                countLabel.Name = 'Count'
+                countLabel.Size = UDim2.new(1, -48, 1, 0)
+                countLabel.Position = UDim2.new(0, 44, 0, 0)
+                countLabel.BackgroundTransparency = 1
+                countLabel.RichText = true
+                countLabel.Text = 'Amount: <b><font color="rgb(146, 99, 247)">0</font></b>'
+                countLabel.TextColor3 = Color3.new(1, 1, 1)
+                countLabel.TextSize = 18
+                countLabel.Font = Enum.Font.BuilderSans
+                countLabel.TextXAlignment = Enum.TextXAlignment.Left
+                countLabel.Parent = label
+            else
+                label:Destroy()
+                label = nil
+            end
+        end
+    })
 end)
 	
 run(function()
@@ -5341,8 +5562,6 @@ run(function()
 			end
 		end
 	end
-
-	notif('Module Removed', string.format('KillEffect and FPSBoost no longer work and have therefore been removed.'), 10)
 	
 	local function playerAdded(plr)
 		joined[plr.UserId] = plr.Name
@@ -5426,30 +5645,6 @@ run(function()
 	TrapDisabler = vape.Categories.Utility:CreateModule({
 		Name = 'TrapDisabler',
 		Tooltip = 'Disables Snap Traps'
-	})
-end)
-	
-run(function()
-	vape.Categories.World:CreateModule({
-		Name = 'Anti-AFK',
-		Function = function(callback)
-			if callback then
-				for _, v in getconnections(lplr.Idled) do
-					v:Disconnect()
-				end
-	
-				for _, v in getconnections(runService.Heartbeat) do
-					if type(v.Function) == 'function' and table.find(debug.getconstants(v.Function), remotes.AfkStatus) then
-						v:Disconnect()
-					end
-				end
-	
-				bedwars.Client:Get(remotes.AfkStatus):SendToServer({
-					afk = false
-				})
-			end
-		end,
-		Tooltip = 'Lets you stay ingame without getting kicked'
 	})
 end)
 	
@@ -5637,82 +5832,236 @@ run(function()
 end)
 	
 run(function()
-	local ChestSteal
-	local Range
-	local Open
-	local Skywars
-	local Delays = {}
-	
-	local function lootChest(chest)
-		chest = chest and chest.Value or nil
-		local chestitems = chest and chest:GetChildren() or {}
-		if #chestitems > 1 and (Delays[chest] or 0) < tick() then
-			Delays[chest] = tick() + 0.2
-			bedwars.Client:GetNamespace('Inventory'):Get('SetObservedChest'):SendToServer(chest)
-	
-			for _, v in chestitems do
-				if v:IsA('Accessory') then
-					task.spawn(function()
-						pcall(function()
-							bedwars.Client:GetNamespace('Inventory'):Get('ChestGetItem'):CallServer(chest, v)
-						end)
-					end)
-				end
-			end
-	
-			bedwars.Client:GetNamespace('Inventory'):Get('SetObservedChest'):SendToServer(nil)
-		end
-	end
-	
-	ChestSteal = vape.Categories.World:CreateModule({
-		Name = 'ChestSteal',
-		Function = function(callback)
-			if callback then
-				local chests = collection('chest', ChestSteal)
-				repeat task.wait() until store.queueType ~= 'bedwars_test'
-				if (not Skywars.Enabled) or store.queueType:find('skywars') then
-					repeat
-						if entitylib.isAlive and store.matchState ~= 2 then
-							if Open.Enabled then
-								if bedwars.AppController:isAppOpen('ChestApp') then
-									lootChest(lplr.Character:FindFirstChild('ObservedChestFolder'))
-								end
-							else
-								local localPosition = entitylib.character.RootPart.Position
-								for _, v in chests do
-									if (localPosition - v.Position).Magnitude <= Range.Value then
-										lootChest(v:FindFirstChild('ChestFolderValue'))
-									end
-								end
-							end
-						end
-						task.wait(0.1)
-					until not ChestSteal.Enabled
-				end
-			end
-		end,
-		Tooltip = 'Grabs items from near chests.'
-	})
-	Range = ChestSteal:CreateSlider({
-		Name = 'Range',
-		Min = 0,
-		Max = 18,
-		Default = 18,
-		Suffix = function(val)
-			return val == 1 and 'stud' or 'studs'
-		end
-	})
-	Open = ChestSteal:CreateToggle({Name = 'GUI Check'})
-	Skywars = ChestSteal:CreateToggle({
-		Name = 'Only Skywars',
-		Function = function()
-			if ChestSteal.Enabled then
-				ChestSteal:Toggle()
-				ChestSteal:Toggle()
-			end
-		end,
-		Default = true
-	})
+    local ChestSteal
+    local Range
+    local Open
+    local Skywars
+    local HighlightEnabled
+    local HighlightColor
+    local AnimationEnabled
+    local HighlightMode
+    local Delays = {}
+    local HighlightedChests = {}
+    local highlightTweens = {}
+    
+    local function highlightChest(chestPart, enabled)
+        if not chestPart or not HighlightEnabled.Enabled then return end
+        
+        local chestModel = chestPart:FindFirstChild('Model')
+        if not chestModel then return end
+        
+        if enabled then
+            if not HighlightedChests[chestPart] then
+                local color = Color3.fromHSV(HighlightColor.Hue, HighlightColor.Sat, HighlightColor.Value)
+                
+                if HighlightMode.Value == 'Highlight' then
+                    local highlight = Instance.new('Highlight')
+                    highlight.Name = 'ChestStealHighlight'
+                    highlight.FillColor = color
+                    highlight.OutlineColor = color
+                    highlight.FillTransparency = 0.5
+                    highlight.OutlineTransparency = 0
+                    highlight.Adornee = chestModel
+                    highlight.Parent = chestModel
+                    HighlightedChests[chestPart] = highlight
+                    
+                    if AnimationEnabled.Enabled then
+                        local tweenService = game:GetService('TweenService')
+                        local pulseIn = tweenService:Create(highlight, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            FillTransparency = 0.2,
+                            OutlineTransparency = 0.3
+                        })
+                        local pulseOut = tweenService:Create(highlight, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            FillTransparency = 0.7,
+                            OutlineTransparency = 0.7
+                        })
+                        
+                        local function pulse()
+                            if HighlightedChests[chestPart] and HighlightedChests[chestPart].Parent then
+                                pulseIn:Play()
+                                pulseIn.Completed:Wait()
+                                if HighlightedChests[chestPart] and HighlightedChests[chestPart].Parent then
+                                    pulseOut:Play()
+                                    pulseOut.Completed:Wait()
+                                    if HighlightedChests[chestPart] and HighlightedChests[chestPart].Parent then
+                                        pulse()
+                                    end
+                                end
+                            end
+                        end
+                        
+                        highlightTweens[chestPart] = task.spawn(pulse)
+                    end
+                elseif HighlightMode.Value == 'Box' then
+                    local box = Instance.new('BoxHandleAdornment')
+                    box.Name = 'ChestStealBox'
+                    box.Color3 = color
+                    box.Size = chestModel:GetExtentsSize()
+                    box.Transparency = 0.5
+                    box.AlwaysOnTop = true
+                    box.ZIndex = 10
+                    box.Adornee = chestModel
+                    box.Parent = chestModel
+                    HighlightedChests[chestPart] = box
+                    
+                    if AnimationEnabled.Enabled then
+                        local tweenService = game:GetService('TweenService')
+                        local pulseIn = tweenService:Create(box, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            Transparency = 0.2
+                        })
+                        local pulseOut = tweenService:Create(box, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            Transparency = 0.8
+                        })
+                        
+                        local function pulse()
+                            if HighlightedChests[chestPart] and HighlightedChests[chestPart].Parent then
+                                pulseIn:Play()
+                                pulseIn.Completed:Wait()
+                                if HighlightedChests[chestPart] and HighlightedChests[chestPart].Parent then
+                                    pulseOut:Play()
+                                    pulseOut.Completed:Wait()
+                                    if HighlightedChests[chestPart] and HighlightedChests[chestPart].Parent then
+                                        pulse()
+                                    end
+                                end
+                            end
+                        end
+                        
+                        highlightTweens[chestPart] = task.spawn(pulse)
+                    end
+                end
+            end
+        else
+            if HighlightedChests[chestPart] then
+                HighlightedChests[chestPart]:Destroy()
+                HighlightedChests[chestPart] = nil
+            end
+            if highlightTweens[chestPart] then
+                highlightTweens[chestPart] = nil
+            end
+        end
+    end
+    
+    local function cleanupHighlights()
+        for chest, highlight in pairs(HighlightedChests) do
+            if highlight and highlight.Parent then
+                highlight:Destroy()
+            end
+        end
+        for _, tween in pairs(highlightTweens) do
+            if tween then
+                tween:Cancel()
+            end
+        end
+        table.clear(HighlightedChests)
+        table.clear(highlightTweens)
+    end
+    
+    local function lootChest(chest, chestPart)
+        chest = chest and chest.Value or nil
+        local chestitems = chest and chest:GetChildren() or {}
+        if #chestitems > 1 and (Delays[chest] or 0) < tick() then
+            Delays[chest] = tick() + 0.2
+            
+            highlightChest(chestPart, true)
+            
+            bedwars.Client:GetNamespace('Inventory'):Get('SetObservedChest'):SendToServer(chest)
+    
+            for _, v in chestitems do
+                if v:IsA('Accessory') then
+                    task.spawn(pcall, function()
+                        bedwars.Client:GetNamespace('Inventory'):Get('ChestGetItem'):CallServer(chest, v)
+                    end)
+                end
+            end
+    
+            bedwars.Client:GetNamespace('Inventory'):Get('SetObservedChest'):SendToServer(nil)
+            
+            task.delay(0.3, function()
+                highlightChest(chestPart, false)
+            end)
+        end
+    end
+    
+    ChestSteal = vape.Categories.World:CreateModule({
+        Name = 'ChestSteal',
+        Function = function(callback)
+            if callback then
+                local chests = collection('chest', ChestSteal)
+                repeat task.wait() until store.queueType ~= 'bedwars_test'
+                if (not Skywars.Enabled) or store.queueType:find('skywars') then
+                    repeat
+                        if entitylib.isAlive and store.matchState ~= 2 then
+                            if Open.Enabled then
+                                if bedwars.AppController:isAppOpen('ChestApp') then
+                                    local observedChest = lplr.Character:FindFirstChild('ObservedChestFolder')
+                                    if observedChest then
+                                        -- Find the chest part that has this folder as its ChestFolderValue
+                                        for _, chestPart in chests do
+                                            local chestFolderValue = chestPart:FindFirstChild('ChestFolderValue')
+                                            if chestFolderValue and chestFolderValue.Value == observedChest.Value then
+                                                lootChest(chestFolderValue, chestPart)
+                                                break
+                                            end
+                                        end
+                                    end
+                                end
+                            else
+                                local localPosition = entitylib.character.RootPart.Position
+                                for _, v in chests do
+                                    if (localPosition - v.Position).Magnitude <= Range.Value then
+                                        lootChest(v:FindFirstChild('ChestFolderValue'), v)
+                                    end
+                                end
+                            end
+                        end
+                        task.wait(0.1)
+                    until not ChestSteal.Enabled
+                end
+                cleanupHighlights()
+            end
+        end,
+        Tooltip = 'Grabs items from near chests.'
+    })
+    Range = ChestSteal:CreateSlider({
+        Name = 'Range',
+        Min = 0,
+        Max = 18,
+        Default = 18,
+        Suffix = function(val)
+            return val == 1 and 'stud' or 'studs'
+        end
+    })
+    Open = ChestSteal:CreateToggle({Name = 'GUI Check'})
+    Skywars = ChestSteal:CreateToggle({
+        Name = 'Only Skywars',
+        Function = function()
+            if ChestSteal.Enabled then
+                ChestSteal:Toggle()
+                ChestSteal:Toggle()
+            end
+        end,
+        Default = true
+    })
+    HighlightEnabled = ChestSteal:CreateToggle({
+        Name = 'Highlight Chests',
+        Default = true
+    })
+    HighlightColor = ChestSteal:CreateColorSlider({
+        Name = 'Highlight Color',
+        DefaultSat = 1,
+        DefaultValue = 1,
+        DefaultHue = 0.33,
+    })
+    AnimationEnabled = ChestSteal:CreateToggle({
+        Name = 'Highlight Animation',
+        Default = false
+    })
+    HighlightMode = ChestSteal:CreateDropdown({
+        Name = 'Highlight Mode',
+        List = {'Highlight', 'Box'},
+        Default = 'Highlight'
+    })
 end)
 	
 run(function()
@@ -6136,338 +6485,346 @@ run(function()
 end)
 	
 run(function()
-	local AutoBuy
-	local Sword
-	local Armor
-	local Upgrades
-	local TierCheck
-	local BedwarsCheck
-	local GUI
-	local SmartCheck
-	local Custom = {}
-	local CustomPost = {}
-	local UpgradeToggles = {}
-	local Functions, id = {}
-	local Callbacks = {Custom, Functions, CustomPost}
-	local npctick = tick()
-	
-	local swords = {
-		'wood_sword',
-		'stone_sword',
-		'iron_sword',
-		'diamond_sword',
-		'emerald_sword'
-	}
-	
-	local armors = {
-		'none',
-		'leather_chestplate',
-		'iron_chestplate',
-		'diamond_chestplate',
-		'emerald_chestplate'
-	}
-	
-	local axes = {
-		'none',
-		'wood_axe',
-		'stone_axe',
-		'iron_axe',
-		'diamond_axe'
-	}
-	
-	local pickaxes = {
-		'none',
-		'wood_pickaxe',
-		'stone_pickaxe',
-		'iron_pickaxe',
-		'diamond_pickaxe'
-	}
-	
-	local function getShopNPC()
-		local shop, items, upgrades, newid = nil, false, false, nil
-		if entitylib.isAlive then
-			local localPosition = entitylib.character.RootPart.Position
-			for _, v in store.shop do
-				if (v.RootPart.Position - localPosition).Magnitude <= 20 then
-					shop = v.Upgrades or v.Shop or nil
-					upgrades = upgrades or v.Upgrades
-					items = items or v.Shop
-					newid = v.Shop and v.Id or newid
-				end
-			end
-		end
-		return shop, items, upgrades, newid
-	end
-	
-	local function canBuy(item, currencytable, amount)
-		amount = amount or 1
-		if not currencytable[item.currency] then
-			local currency = getItem(item.currency)
-			currencytable[item.currency] = currency and currency.amount or 0
-		end
-		if item.ignoredByKit and table.find(item.ignoredByKit, store.equippedKit or '') then return false end
-		if item.lockedByForge or item.disabled then return false end
-		if item.require and item.require.teamUpgrade then
-			if (bedwars.Store:getState().Bedwars.teamUpgrades[item.require.teamUpgrade.upgradeId] or -1) < item.require.teamUpgrade.lowestTierIndex then
-				return false
-			end
-		end
-		return currencytable[item.currency] >= (item.price * amount)
-	end
-	
-	local function buyItem(item, currencytable)
-		if not id then return end
-		notif('AutoBuy', 'Bought '..bedwars.ItemMeta[item.itemType].displayName, 3)
-		bedwars.Client:Get('BedwarsPurchaseItem'):CallServerAsync({
-			shopItem = item,
-			shopId = id
-		}):andThen(function(suc)
-			if suc then
-				bedwars.SoundManager:playSound(bedwars.SoundList.BEDWARS_PURCHASE_ITEM)
-				bedwars.Store:dispatch({
-					type = 'BedwarsAddItemPurchased',
-					itemType = item.itemType
-				})
-				bedwars.BedwarsShopController.alreadyPurchasedMap[item.itemType] = true
-			end
-		end)
-		currencytable[item.currency] -= item.price
-	end
-	
-	local function buyUpgrade(upgradeType, currencytable)
-		if not Upgrades.Enabled then return end
-		local upgrade = bedwars.TeamUpgradeMeta[upgradeType]
-		local currentUpgrades = bedwars.Store:getState().Bedwars.teamUpgrades[lplr:GetAttribute('Team')] or {}
-		local currentTier = (currentUpgrades[upgradeType] or 0) + 1
-		local bought = false
-	
-		for i = currentTier, #upgrade.tiers do
-			local tier = upgrade.tiers[i]
-			if tier.availableOnlyInQueue and not table.find(tier.availableOnlyInQueue, store.queueType) then continue end
-	
-			if canBuy({currency = 'diamond', price = tier.cost}, currencytable) then
-				notif('AutoBuy', 'Bought '..(upgrade.name == 'Armor' and 'Protection' or upgrade.name)..' '..i, 3)
-				bedwars.Client:Get('RequestPurchaseTeamUpgrade'):CallServerAsync(upgradeType)
-				currencytable.diamond -= tier.cost
-				bought = true
-			else
-				break
-			end
-		end
-	
-		return bought
-	end
-	
-	local function buyTool(tool, tools, currencytable)
-		local bought, buyable = false
-		tool = tool and table.find(tools, tool.itemType) and table.find(tools, tool.itemType) + 1 or math.huge
-	
-		for i = tool, #tools do
-			local v = bedwars.Shop.getShopItem(tools[i], lplr)
-			if canBuy(v, currencytable) then
-				if SmartCheck.Enabled and bedwars.ItemMeta[tools[i]].breakBlock and i > 2 then
-					if Armor.Enabled then
-						local currentarmor = store.inventory.inventory.armor[2]
-						currentarmor = currentarmor and currentarmor ~= 'empty' and currentarmor.itemType or 'none'
-						if (table.find(armors, currentarmor) or 3) < 3 then break end
-					end
-					if Sword.Enabled then
-						if store.tools.sword and (table.find(swords, store.tools.sword.itemType) or 2) < 2 then break end
-					end
-				end
-				bought = true
-				buyable = v
-			end
-			if TierCheck.Enabled and v.nextTier then break end
-		end
-	
-		if buyable then
-			buyItem(buyable, currencytable)
-		end
-	
-		return bought
-	end
-	
-	AutoBuy = vape.Categories.Inventory:CreateModule({
-		Name = 'AutoBuy',
-		Function = function(callback)
-			if callback then
-				repeat task.wait() until store.queueType ~= 'bedwars_test'
-				if BedwarsCheck.Enabled and not store.queueType:find('bedwars') then return end
-	
-				local lastupgrades
-				AutoBuy:Clean(vapeEvents.InventoryAmountChanged.Event:Connect(function()
-					if (npctick - tick()) > 1 then npctick = tick() end
-				end))
-	
-				repeat
-					local npc, shop, upgrades, newid = getShopNPC()
-					id = newid
-					if GUI.Enabled then
-						if not (bedwars.AppController:isAppOpen('BedwarsItemShopApp') or bedwars.AppController:isAppOpen('TeamUpgradeApp')) then
-							npc = nil
-						end
-					end
-	
-					if npc and lastupgrades ~= upgrades then
-						if (npctick - tick()) > 1 then npctick = tick() end
-						lastupgrades = upgrades
-					end
-	
-					if npc and npctick <= tick() and store.matchState ~= 2 and store.shopLoaded then
-						local currencytable = {}
-						local waitcheck
-						for _, tab in Callbacks do
-							for _, callback in tab do
-								if callback(currencytable, shop, upgrades) then
-									waitcheck = true
-								end
-							end
-						end
-						npctick = tick() + (waitcheck and 0.4 or math.huge)
-					end
-	
-					task.wait(0.1)
-				until not AutoBuy.Enabled
-			else
-				npctick = tick()
-			end
-		end,
-		Tooltip = 'Automatically buys items when you go near the shop'
-	})
-	Sword = AutoBuy:CreateToggle({
-		Name = 'Buy Sword',
-		Function = function(callback)
-			npctick = tick()
-			Functions[2] = callback and function(currencytable, shop)
-				if not shop then return end
-	
-				if store.equippedKit == 'dasher' then
-					swords = {
-						[1] = 'wood_dao',
-						[2] = 'stone_dao',
-						[3] = 'iron_dao',
-						[4] = 'diamond_dao',
-						[5] = 'emerald_dao'
-					}
-				elseif store.equippedKit == 'ice_queen' then
-					swords[5] = 'ice_sword'
-				elseif store.equippedKit == 'ember' then
-					swords[5] = 'infernal_saber'
-				elseif store.equippedKit == 'lumen' then
-					swords[5] = 'light_sword'
-				end
-	
-				return buyTool(store.tools.sword, swords, currencytable)
-			end or nil
-		end
-	})
-	Armor = AutoBuy:CreateToggle({
-		Name = 'Buy Armor',
-		Function = function(callback)
-			npctick = tick()
-			Functions[1] = callback and function(currencytable, shop)
-				if not shop then return end
-				local currentarmor = store.inventory.inventory.armor[2] ~= 'empty' and store.inventory.inventory.armor[2] or getBestArmor(1)
-				currentarmor = currentarmor and currentarmor.itemType or 'none'
-				return buyTool({itemType = currentarmor}, armors, currencytable)
-			end or nil
-		end,
-		Default = true
-	})
-	AutoBuy:CreateToggle({
-		Name = 'Buy Axe',
-		Function = function(callback)
-			npctick = tick()
-			Functions[3] = callback and function(currencytable, shop)
-				if not shop then return end
-				return buyTool(store.tools.wood or {itemType = 'none'}, axes, currencytable)
-			end or nil
-		end
-	})
-	AutoBuy:CreateToggle({
-		Name = 'Buy Pickaxe',
-		Function = function(callback)
-			npctick = tick()
-			Functions[4] = callback and function(currencytable, shop)
-				if not shop then return end
-				return buyTool(store.tools.stone, pickaxes, currencytable)
-			end or nil
-		end
-	})
-	Upgrades = AutoBuy:CreateToggle({
-		Name = 'Buy Upgrades',
-		Function = function(callback)
-			for _, v in UpgradeToggles do
-				v.Object.Visible = callback
-			end
-		end,
-		Default = true
-	})
-	local count = 0
-	for i, v in bedwars.TeamUpgradeMeta do
-		local toggleCount = count
-		table.insert(UpgradeToggles, AutoBuy:CreateToggle({
-			Name = 'Buy '..(v.name == 'Armor' and 'Protection' or v.name),
-			Function = function(callback)
-				npctick = tick()
-				Functions[5 + toggleCount + (v.name == 'Armor' and 20 or 0)] = callback and function(currencytable, shop, upgrades)
-					if not upgrades then return end
-					if v.disabledInQueue and table.find(v.disabledInQueue, store.queueType) then return end
-					return buyUpgrade(i, currencytable)
-				end or nil
-			end,
-			Darker = true,
-			Default = (i == 'ARMOR' or i == 'DAMAGE')
-		}))
-		count += 1
-	end
-	TierCheck = AutoBuy:CreateToggle({Name = 'Tier Check'})
-	BedwarsCheck = AutoBuy:CreateToggle({
-		Name = 'Only Bedwars',
-		Function = function()
-			if AutoBuy.Enabled then
-				AutoBuy:Toggle()
-				AutoBuy:Toggle()
-			end
-		end,
-		Default = true
-	})
-	GUI = AutoBuy:CreateToggle({Name = 'GUI check'})
-	SmartCheck = AutoBuy:CreateToggle({
-		Name = 'Smart check',
-		Default = true,
-		Tooltip = 'Buys iron armor before iron axe'
-	})
-	AutoBuy:CreateTextList({
-		Name = 'Item',
-		Placeholder = 'priority/item/amount/after',
-		Function = function(list)
-			table.clear(Custom)
-			table.clear(CustomPost)
-			for _, entry in list do
-				local tab = entry:split('/')
-				local ind = tonumber(tab[1])
-				if ind then
-					(tab[4] and CustomPost or Custom)[ind] = function(currencytable, shop)
-						if not shop then return end
-	
-						local v = bedwars.Shop.getShopItem(tab[2], lplr)
-						if v then
-							local item = getItem(tab[2] == 'wool_white' and bedwars.Shop.getTeamWool(lplr:GetAttribute('Team')) or tab[2])
-							item = (item and tonumber(tab[3]) - item.amount or tonumber(tab[3])) // v.amount
-							if item > 0 and canBuy(v, currencytable, item) then
-								for _ = 1, item do
-									buyItem(v, currencytable)
-								end
-								return true
-							end
-						end
-					end
-				end
-			end
-		end
-	})
+    local AutoBuy
+    local Sword
+    local Armor
+    local Upgrades
+    local TierCheck
+    local BedwarsCheck
+    local GUI
+    local SmartCheck
+    local Custom = {}
+    local CustomPost = {}
+    local UpgradeToggles = {}
+    local Functions, id = {}
+    local Callbacks = {Custom, Functions, CustomPost}
+    local npctick = tick()
+    
+    local swords = {
+        'wood_sword',
+        'stone_sword',
+        'iron_sword',
+        'diamond_sword',
+        'emerald_sword'
+    }
+    
+    local armors = {
+        'none',
+        'leather_chestplate',
+        'iron_chestplate',
+        'diamond_chestplate',
+        'emerald_chestplate'
+    }
+    
+    local axes = {
+        'none',
+        'wood_axe',
+        'stone_axe',
+        'iron_axe',
+        'diamond_axe'
+    }
+    
+    local pickaxes = {
+        'none',
+        'wood_pickaxe',
+        'stone_pickaxe',
+        'iron_pickaxe',
+        'diamond_pickaxe'
+    }
+    
+    local function getShopNPC()
+        local shop, items, upgrades, newid = nil, false, false, nil
+        if entitylib.isAlive then
+            local localPosition = entitylib.character.RootPart.Position
+            for _, v in store.shop do
+                if (v.RootPart.Position - localPosition).Magnitude <= 20 then
+                    shop = v.Upgrades or v.Shop or nil
+                    upgrades = upgrades or v.Upgrades
+                    items = items or v.Shop
+                    newid = v.Shop and v.Id or newid
+                end
+            end
+        end
+        return shop, items, upgrades, newid
+    end
+    
+    local function canBuy(item, currencytable, amount)
+        amount = amount or 1
+        if not currencytable[item.currency] then
+            local currency = getItem(item.currency)
+            currencytable[item.currency] = currency and currency.amount or 0
+        end
+        if item.ignoredByKit and table.find(item.ignoredByKit, store.equippedKit or '') then return false end
+        if item.lockedByForge or item.disabled then return false end
+        if item.require and item.require.teamUpgrade then
+            if (bedwars.Store:getState().Bedwars.teamUpgrades[item.require.teamUpgrade.upgradeId] or -1) < item.require.teamUpgrade.lowestTierIndex then
+                return false
+            end
+        end
+        return currencytable[item.currency] >= (item.price * amount)
+    end
+    
+    local function buyItem(item, currencytable)
+        if not id then return end
+        bedwars.NotificationController:sendInfoNotification({
+            message = '<font color="rgb(232, 96, 152)"><b>[AutoBuy]</b></font> : Bought '..bedwars.ItemMeta[item.itemType].displayName,
+        })
+        bedwars.Client:Get('BedwarsPurchaseItem'):CallServerAsync({
+            shopItem = item,
+            shopId = id
+        }):andThen(function(suc)
+            if suc then
+                pcall(function()
+                    if bedwars.AudioManager and bedwars.SoundList then
+                        bedwars.AudioManager:playAudio(bedwars.SoundList.BEDWARS_PURCHASE_ITEM)
+                    end
+                end)
+                bedwars.Store:dispatch({
+                    type = 'BedwarsAddItemPurchased',
+                    itemType = item.itemType
+                })
+                bedwars.BedwarsShopController.alreadyPurchasedMap[item.itemType] = true
+            end
+        end)
+        currencytable[item.currency] -= item.price
+    end
+    
+    local function buyUpgrade(upgradeType, currencytable)
+        if not Upgrades.Enabled then return end
+        local upgrade = bedwars.TeamUpgradeMeta[upgradeType]
+        local currentUpgrades = bedwars.Store:getState().Bedwars.teamUpgrades[lplr:GetAttribute('Team')] or {}
+        local currentTier = (currentUpgrades[upgradeType] or 0) + 1
+        local bought = false
+    
+        for i = currentTier, #upgrade.tiers do
+            local tier = upgrade.tiers[i]
+            if tier.availableOnlyInQueue and not table.find(tier.availableOnlyInQueue, store.queueType) then continue end
+    
+            if canBuy({currency = 'diamond', price = tier.cost}, currencytable) then
+                bedwars.NotificationController:sendInfoNotification({
+                    message = '<font color="rgb(232, 96, 152)"><b>[AutoBuy]</b></font> : Bought '..(upgrade.name == 'Armor' and 'Protection' or upgrade.name)..' '..i,
+                })
+                bedwars.Client:Get('RequestPurchaseTeamUpgrade'):CallServerAsync(upgradeType)
+                currencytable.diamond -= tier.cost
+                bought = true
+            else
+                break
+            end
+        end
+    
+        return bought
+    end
+    
+    local function buyTool(tool, tools, currencytable)
+        local bought, buyable = false
+        tool = tool and table.find(tools, tool.itemType) and table.find(tools, tool.itemType) + 1 or math.huge
+    
+        for i = tool, #tools do
+            local v = bedwars.Shop.getShopItem(tools[i], lplr)
+            if canBuy(v, currencytable) then
+                if SmartCheck.Enabled and bedwars.ItemMeta[tools[i]].breakBlock and i > 2 then
+                    if Armor.Enabled then
+                        local currentarmor = store.inventory.inventory.armor[2]
+                        currentarmor = currentarmor and currentarmor ~= 'empty' and currentarmor.itemType or 'none'
+                        if (table.find(armors, currentarmor) or 3) < 3 then break end
+                    end
+                    if Sword.Enabled then
+                        if store.tools.sword and (table.find(swords, store.tools.sword.itemType) or 2) < 2 then break end
+                    end
+                end
+                bought = true
+                buyable = v
+            end
+            if TierCheck.Enabled and v.nextTier then break end
+        end
+    
+        if buyable then
+            buyItem(buyable, currencytable)
+        end
+    
+        return bought
+    end
+    
+    AutoBuy = vape.Categories.Inventory:CreateModule({
+        Name = 'AutoBuy',
+        Function = function(callback)
+            if callback then
+                repeat task.wait() until store.queueType ~= 'bedwars_test'
+                if BedwarsCheck.Enabled and not store.queueType:find('bedwars') then return end
+    
+                local lastupgrades
+                AutoBuy:Clean(vapeEvents.InventoryAmountChanged.Event:Connect(function()
+                    if (npctick - tick()) > 1 then npctick = tick() end
+                end))
+    
+                repeat
+                    local npc, shop, upgrades, newid = getShopNPC()
+                    id = newid
+                    if GUI.Enabled then
+                        if not (bedwars.AppController:isAppOpen('BedwarsItemShopApp') or bedwars.AppController:isAppOpen('TeamUpgradeApp')) then
+                            npc = nil
+                        end
+                    end
+    
+                    if npc and lastupgrades ~= upgrades then
+                        if (npctick - tick()) > 1 then npctick = tick() end
+                        lastupgrades = upgrades
+                    end
+    
+                    if npc and npctick <= tick() and store.matchState ~= 2 and store.shopLoaded then
+                        local currencytable = {}
+                        local waitcheck
+                        for _, tab in Callbacks do
+                            for _, callback in tab do
+                                if callback(currencytable, shop, upgrades) then
+                                    waitcheck = true
+                                end
+                            end
+                        end
+                        npctick = tick() + (waitcheck and 0.4 or math.huge)
+                    end
+    
+                    task.wait(0.1)
+                until not AutoBuy.Enabled
+            else
+                npctick = tick()
+            end
+        end,
+        Tooltip = 'Automatically buys items when you go near the shop'
+    })
+    Sword = AutoBuy:CreateToggle({
+        Name = 'Buy Sword',
+        Function = function(callback)
+            npctick = tick()
+            Functions[2] = callback and function(currencytable, shop)
+                if not shop then return end
+    
+                if store.equippedKit == 'dasher' then
+                    swords = {
+                        [1] = 'wood_dao',
+                        [2] = 'stone_dao',
+                        [3] = 'iron_dao',
+                        [4] = 'diamond_dao',
+                        [5] = 'emerald_dao'
+                    }
+                elseif store.equippedKit == 'ice_queen' then
+                    swords[5] = 'ice_sword'
+                elseif store.equippedKit == 'ember' then
+                    swords[5] = 'infernal_saber'
+                elseif store.equippedKit == 'lumen' then
+                    swords[5] = 'light_sword'
+                end
+    
+                return buyTool(store.tools.sword, swords, currencytable)
+            end or nil
+        end
+    })
+    Armor = AutoBuy:CreateToggle({
+        Name = 'Buy Armor',
+        Function = function(callback)
+            npctick = tick()
+            Functions[1] = callback and function(currencytable, shop)
+                if not shop then return end
+                local currentarmor = store.inventory.inventory.armor[2] ~= 'empty' and store.inventory.inventory.armor[2] or getBestArmor(1)
+                currentarmor = currentarmor and currentarmor.itemType or 'none'
+                return buyTool({itemType = currentarmor}, armors, currencytable)
+            end or nil
+        end,
+        Default = true
+    })
+    AutoBuy:CreateToggle({
+        Name = 'Buy Axe',
+        Function = function(callback)
+            npctick = tick()
+            Functions[3] = callback and function(currencytable, shop)
+                if not shop then return end
+                return buyTool(store.tools.wood or {itemType = 'none'}, axes, currencytable)
+            end or nil
+        end
+    })
+    AutoBuy:CreateToggle({
+        Name = 'Buy Pickaxe',
+        Function = function(callback)
+            npctick = tick()
+            Functions[4] = callback and function(currencytable, shop)
+                if not shop then return end
+                return buyTool(store.tools.stone, pickaxes, currencytable)
+            end or nil
+        end
+    })
+    Upgrades = AutoBuy:CreateToggle({
+        Name = 'Buy Upgrades',
+        Function = function(callback)
+            for _, v in UpgradeToggles do
+                v.Object.Visible = callback
+            end
+        end,
+        Default = true
+    })
+    local count = 0
+    for i, v in bedwars.TeamUpgradeMeta do
+        local toggleCount = count
+        table.insert(UpgradeToggles, AutoBuy:CreateToggle({
+            Name = 'Buy '..(v.name == 'Armor' and 'Protection' or v.name),
+            Function = function(callback)
+                npctick = tick()
+                Functions[5 + toggleCount + (v.name == 'Armor' and 20 or 0)] = callback and function(currencytable, shop, upgrades)
+                    if not upgrades then return end
+                    if v.disabledInQueue and table.find(v.disabledInQueue, store.queueType) then return end
+                    return buyUpgrade(i, currencytable)
+                end or nil
+            end,
+            Darker = true,
+            Default = (i == 'ARMOR' or i == 'DAMAGE')
+        }))
+        count += 1
+    end
+    TierCheck = AutoBuy:CreateToggle({Name = 'Tier Check'})
+    BedwarsCheck = AutoBuy:CreateToggle({
+        Name = 'Only Bedwars',
+        Function = function()
+            if AutoBuy.Enabled then
+                AutoBuy:Toggle()
+                AutoBuy:Toggle()
+            end
+        end,
+        Default = true
+    })
+    GUI = AutoBuy:CreateToggle({Name = 'GUI check'})
+    SmartCheck = AutoBuy:CreateToggle({
+        Name = 'Smart check',
+        Default = true,
+        Tooltip = 'Buys iron armor before iron axe'
+    })
+    AutoBuy:CreateTextList({
+        Name = 'Item',
+        Placeholder = 'priority/item/amount/after',
+        Function = function(list)
+            table.clear(Custom)
+            table.clear(CustomPost)
+            for _, entry in list do
+                local tab = entry:split('/')
+                local ind = tonumber(tab[1])
+                if ind then
+                    (tab[4] and CustomPost or Custom)[ind] = function(currencytable, shop)
+                        if not shop then return end
+    
+                        local v = bedwars.Shop.getShopItem(tab[2], lplr)
+                        if v then
+                            local item = getItem(tab[2] == 'wool_white' and bedwars.Shop.getTeamWool(lplr:GetAttribute('Team')) or tab[2])
+                            item = (item and tonumber(tab[3]) - item.amount or tonumber(tab[3])) // v.amount
+                            if item > 0 and canBuy(v, currencytable, item) then
+                                for _ = 1, item do
+                                    buyItem(v, currencytable)
+                                end
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    })
 end)
 	
 run(function()
@@ -6479,23 +6836,30 @@ run(function()
 	
 	local function consumeCheck(attribute)
 		if entitylib.isAlive then
-			if SpeedPotion.Enabled and (not attribute or attribute == 'StatusEffect_speed') then
+			local usingKrystal = store.equippedKit == 'glacial_skater' or (bedwars.GlacialSkaterController and bedwars.GlacialSkaterController.momentum and bedwars.GlacialSkaterController.momentum >= 100)
+			if SpeedPotion.Enabled and (not attribute or attribute == 'StatusEffect_speed') and not usingKrystal then
 				local speedpotion = getItem('speed_potion')
 				if speedpotion and (not lplr.Character:GetAttribute('StatusEffect_speed')) then
-					for _ = 1, 4 do
-						if bedwars.Client:Get(remotes.ConsumeItem):CallServer({item = speedpotion.tool}) then break end
+					local consumeRemote = remotes and remotes.ConsumeItem and bedwars.Client:Get(remotes.ConsumeItem)
+					if consumeRemote then
+						for _ = 1, 4 do
+							if consumeRemote:CallServer({item = speedpotion.tool}) then break end
+						end
 					end
 				end
 			end
-	
+
 			if Apple.Enabled and (not attribute or attribute:find('Health')) then
 				if (lplr.Character:GetAttribute('Health') / lplr.Character:GetAttribute('MaxHealth')) <= (Health.Value / 100) then
 					local apple = getItem('orange') or (not lplr.Character:GetAttribute('StatusEffect_golden_apple') and getItem('golden_apple')) or getItem('apple')
 					
 					if apple then
-						bedwars.Client:Get(remotes.ConsumeItem):CallServerAsync({
-							item = apple.tool
-						})
+						local consumeRemote = remotes and remotes.ConsumeItem and bedwars.Client:Get(remotes.ConsumeItem)
+						if consumeRemote then
+							consumeRemote:CallServerAsync({
+								item = apple.tool
+							})
+						end
 					end
 				end
 			end
@@ -6505,9 +6869,12 @@ run(function()
 					local shield = getItem('big_shield') or getItem('mini_shield')
 	
 					if shield then
-						bedwars.Client:Get(remotes.ConsumeItem):CallServerAsync({
-							item = shield.tool
-						})
+						local consumeRemote = remotes and remotes.ConsumeItem and bedwars.Client:Get(remotes.ConsumeItem)
+						if consumeRemote then
+							consumeRemote:CallServerAsync({
+								item = shield.tool
+							})
+						end
 					end
 				end
 			end
@@ -6551,677 +6918,96 @@ run(function()
 end)
 	
 run(function()
-	local AutoHotbar
-	local Mode
-	local Clear
-	local List
-	local Active
-	
-	local function CreateWindow(self)
-		local selectedslot = 1
-		local window = Instance.new('Frame')
-		window.Name = 'HotbarGUI'
-		window.Size = UDim2.fromOffset(660, 465)
-		window.Position = UDim2.fromScale(0.5, 0.5)
-		window.BackgroundColor3 = uipallet.Main
-		window.AnchorPoint = Vector2.new(0.5, 0.5)
-		window.Visible = false
-		window.Parent = vape.gui.ScaledGui
-		local title = Instance.new('TextLabel')
-		title.Name = 'Title'
-		title.Size = UDim2.new(1, -10, 0, 20)
-		title.Position = UDim2.fromOffset(math.abs(title.Size.X.Offset), 12)
-		title.BackgroundTransparency = 1
-		title.Text = 'AutoHotbar'
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextColor3 = uipallet.Text
-		title.TextSize = 13
-		title.FontFace = uipallet.Font
-		title.Parent = window
-		local divider = Instance.new('Frame')
-		divider.Name = 'Divider'
-		divider.Size = UDim2.new(1, 0, 0, 1)
-		divider.Position = UDim2.fromOffset(0, 40)
-		divider.BackgroundColor3 = color.Light(uipallet.Main, 0.04)
-		divider.BorderSizePixel = 0
-		divider.Parent = window
-		addBlur(window)
-		local modal = Instance.new('TextButton')
-		modal.Text = ''
-		modal.BackgroundTransparency = 1
-		modal.Modal = true
-		modal.Parent = window
-		local corner = Instance.new('UICorner')
-		corner.CornerRadius = UDim.new(0, 5)
-		corner.Parent = window
-		local close = Instance.new('ImageButton')
-		close.Name = 'Close'
-		close.Size = UDim2.fromOffset(24, 24)
-		close.Position = UDim2.new(1, -35, 0, 9)
-		close.BackgroundColor3 = Color3.new(1, 1, 1)
-		close.BackgroundTransparency = 1
-		close.Image = getcustomasset('newvape/assets/new/close.png')
-		close.ImageColor3 = color.Light(uipallet.Text, 0.2)
-		close.ImageTransparency = 0.5
-		close.AutoButtonColor = false
-		close.Parent = window
-		close.MouseEnter:Connect(function()
-			close.ImageTransparency = 0.3
-			tween:Tween(close, TweenInfo.new(0.2), {
-				BackgroundTransparency = 0.6
-			})
-		end)
-		close.MouseLeave:Connect(function()
-			close.ImageTransparency = 0.5
-			tween:Tween(close, TweenInfo.new(0.2), {
-				BackgroundTransparency = 1
-			})
-		end)
-		close.MouseButton1Click:Connect(function()
-			window.Visible = false
-			vape.gui.ScaledGui.ClickGui.Visible = true
-		end)
-		local closecorner = Instance.new('UICorner')
-		closecorner.CornerRadius = UDim.new(1, 0)
-		closecorner.Parent = close
-		local bigslot = Instance.new('Frame')
-		bigslot.Size = UDim2.fromOffset(110, 111)
-		bigslot.Position = UDim2.fromOffset(11, 71)
-		bigslot.BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
-		bigslot.Parent = window
-		local bigslotcorner = Instance.new('UICorner')
-		bigslotcorner.CornerRadius = UDim.new(0, 4)
-		bigslotcorner.Parent = bigslot
-		local bigslotstroke = Instance.new('UIStroke')
-		bigslotstroke.Color = color.Light(uipallet.Main, 0.034)
-		bigslotstroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		bigslotstroke.Parent = bigslot
-		local slotnum = Instance.new('TextLabel')
-		slotnum.Size = UDim2.fromOffset(80, 20)
-		slotnum.Position = UDim2.fromOffset(25, 200)
-		slotnum.BackgroundTransparency = 1
-		slotnum.Text = 'SLOT 1'
-		slotnum.TextColor3 = color.Dark(uipallet.Text, 0.1)
-		slotnum.TextSize = 12
-		slotnum.FontFace = uipallet.Font
-		slotnum.Parent = window
-		for i = 1, 9 do
-			local slotbkg = Instance.new('TextButton')
-			slotbkg.Name = 'Slot'..i
-			slotbkg.Size = UDim2.fromOffset(51, 52)
-			slotbkg.Position = UDim2.fromOffset(89 + (i * 55), 382)
-			slotbkg.BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
-			slotbkg.Text = ''
-			slotbkg.AutoButtonColor = false
-			slotbkg.Parent = window
-			local slotimage = Instance.new('ImageLabel')
-			slotimage.Size = UDim2.fromOffset(32, 32)
-			slotimage.Position = UDim2.new(0.5, -16, 0.5, -16)
-			slotimage.BackgroundTransparency = 1
-			slotimage.Image = ''
-			slotimage.Parent = slotbkg
-			local slotcorner = Instance.new('UICorner')
-			slotcorner.CornerRadius = UDim.new(0, 4)
-			slotcorner.Parent = slotbkg
-			local slotstroke = Instance.new('UIStroke')
-			slotstroke.Color = color.Light(uipallet.Main, 0.04)
-			slotstroke.Thickness = 2
-			slotstroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			slotstroke.Enabled = i == selectedslot
-			slotstroke.Parent = slotbkg
-			slotbkg.MouseEnter:Connect(function()
-				slotbkg.BackgroundColor3 = color.Light(uipallet.Main, 0.034)
-			end)
-			slotbkg.MouseLeave:Connect(function()
-				slotbkg.BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
-			end)
-			slotbkg.MouseButton1Click:Connect(function()
-				window['Slot'..selectedslot].UIStroke.Enabled = false
-				selectedslot = i
-				slotstroke.Enabled = true
-				slotnum.Text = 'SLOT '..selectedslot
-			end)
-			slotbkg.MouseButton2Click:Connect(function()
-				local obj = self.Hotbars[self.Selected]
-				if obj then
-					window['Slot'..i].ImageLabel.Image = ''
-					obj.Hotbar[tostring(i)] = nil
-					obj.Object['Slot'..i].Image = '	'
-				end
-			end)
-		end
-		local searchbkg = Instance.new('Frame')
-		searchbkg.Size = UDim2.fromOffset(496, 31)
-		searchbkg.Position = UDim2.fromOffset(142, 80)
-		searchbkg.BackgroundColor3 = color.Light(uipallet.Main, 0.034)
-		searchbkg.Parent = window
-		local search = Instance.new('TextBox')
-		search.Size = UDim2.new(1, -10, 0, 31)
-		search.Position = UDim2.fromOffset(10, 0)
-		search.BackgroundTransparency = 1
-		search.Text = ''
-		search.PlaceholderText = ''
-		search.TextXAlignment = Enum.TextXAlignment.Left
-		search.TextColor3 = uipallet.Text
-		search.TextSize = 12
-		search.FontFace = uipallet.Font
-		search.ClearTextOnFocus = false
-		search.Parent = searchbkg
-		local searchcorner = Instance.new('UICorner')
-		searchcorner.CornerRadius = UDim.new(0, 4)
-		searchcorner.Parent = searchbkg
-		local searchicon = Instance.new('ImageLabel')
-		searchicon.Size = UDim2.fromOffset(14, 14)
-		searchicon.Position = UDim2.new(1, -26, 0, 8)
-		searchicon.BackgroundTransparency = 1
-		searchicon.Image = getcustomasset('newvape/assets/new/search.png')
-		searchicon.ImageColor3 = color.Light(uipallet.Main, 0.37)
-		searchicon.Parent = searchbkg
-		local children = Instance.new('ScrollingFrame')
-		children.Name = 'Children'
-		children.Size = UDim2.fromOffset(500, 240)
-		children.Position = UDim2.fromOffset(144, 122)
-		children.BackgroundTransparency = 1
-		children.BorderSizePixel = 0
-		children.ScrollBarThickness = 2
-		children.ScrollBarImageTransparency = 0.75
-		children.CanvasSize = UDim2.new()
-		children.Parent = window
-		local windowlist = Instance.new('UIGridLayout')
-		windowlist.SortOrder = Enum.SortOrder.LayoutOrder
-		windowlist.FillDirectionMaxCells = 9
-		windowlist.CellSize = UDim2.fromOffset(51, 52)
-		windowlist.CellPadding = UDim2.fromOffset(4, 3)
-		windowlist.Parent = children
-		windowlist:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
-			if vape.ThreadFix then
-				setthreadidentity(8)
-			end
-			children.CanvasSize = UDim2.fromOffset(0, windowlist.AbsoluteContentSize.Y / vape.guiscale.Scale)
-		end)
-		table.insert(vape.Windows, window)
-	
-		local function createitem(id, image)
-			local slotbkg = Instance.new('TextButton')
-			slotbkg.BackgroundColor3 = color.Light(uipallet.Main, 0.02)
-			slotbkg.Text = ''
-			slotbkg.AutoButtonColor = false
-			slotbkg.Parent = children
-			local slotimage = Instance.new('ImageLabel')
-			slotimage.Size = UDim2.fromOffset(32, 32)
-			slotimage.Position = UDim2.new(0.5, -16, 0.5, -16)
-			slotimage.BackgroundTransparency = 1
-			slotimage.Image = image
-			slotimage.Parent = slotbkg
-			local slotcorner = Instance.new('UICorner')
-			slotcorner.CornerRadius = UDim.new(0, 4)
-			slotcorner.Parent = slotbkg
-			slotbkg.MouseEnter:Connect(function()
-				slotbkg.BackgroundColor3 = color.Light(uipallet.Main, 0.04)
-			end)
-			slotbkg.MouseLeave:Connect(function()
-				slotbkg.BackgroundColor3 = color.Light(uipallet.Main, 0.02)
-			end)
-			slotbkg.MouseButton1Click:Connect(function()
-				local obj = self.Hotbars[self.Selected]
-				if obj then
-					window['Slot'..selectedslot].ImageLabel.Image = image
-					obj.Hotbar[tostring(selectedslot)] = id
-					obj.Object['Slot'..selectedslot].Image = image
-				end
-			end)
-		end
-	
-		local function indexSearch(text)
-			for _, v in children:GetChildren() do
-				if v:IsA('TextButton') then
-					v:ClearAllChildren()
-					v:Destroy()
-				end
-			end
-	
-			if text == '' then
-				for _, v in {'diamond_sword', 'diamond_pickaxe', 'diamond_axe', 'shears', 'wood_bow', 'wool_white', 'fireball', 'apple', 'iron', 'gold', 'diamond', 'emerald'} do
-					createitem(v, bedwars.ItemMeta[v].image)
-				end
-				return
-			end
-	
-			for i, v in bedwars.ItemMeta do
-				if text:lower() == i:lower():sub(1, text:len()) then
-					if not v.image then continue end
-					createitem(i, v.image)
-				end
-			end
-		end
-	
-		search:GetPropertyChangedSignal('Text'):Connect(function()
-			indexSearch(search.Text)
-		end)
-		indexSearch('')
-	
-		return window
-	end
-	
-	vape.Components.HotbarList = function(optionsettings, children, api)
-		if vape.ThreadFix then
-			setthreadidentity(8)
-		end
-		local optionapi = {
-			Type = 'HotbarList',
-			Hotbars = {},
-			Selected = 1
-		}
-		local hotbarlist = Instance.new('TextButton')
-		hotbarlist.Name = 'HotbarList'
-		hotbarlist.Size = UDim2.fromOffset(220, 40)
-		hotbarlist.BackgroundColor3 = optionsettings.Darker and (children.BackgroundColor3 == color.Dark(uipallet.Main, 0.02) and color.Dark(uipallet.Main, 0.04) or color.Dark(uipallet.Main, 0.02)) or children.BackgroundColor3
-		hotbarlist.Text = ''
-		hotbarlist.BorderSizePixel = 0
-		hotbarlist.AutoButtonColor = false
-		hotbarlist.Parent = children
-		local textbkg = Instance.new('Frame')
-		textbkg.Name = 'BKG'
-		textbkg.Size = UDim2.new(1, -20, 0, 31)
-		textbkg.Position = UDim2.fromOffset(10, 4)
-		textbkg.BackgroundColor3 = color.Light(uipallet.Main, 0.034)
-		textbkg.Parent = hotbarlist
-		local textbkgcorner = Instance.new('UICorner')
-		textbkgcorner.CornerRadius = UDim.new(0, 4)
-		textbkgcorner.Parent = textbkg
-		local textbutton = Instance.new('TextButton')
-		textbutton.Name = 'HotbarList'
-		textbutton.Size = UDim2.new(1, -2, 1, -2)
-		textbutton.Position = UDim2.fromOffset(1, 1)
-		textbutton.BackgroundColor3 = uipallet.Main
-		textbutton.Text = ''
-		textbutton.AutoButtonColor = false
-		textbutton.Parent = textbkg
-		textbutton.MouseEnter:Connect(function()
-			tween:Tween(textbkg, TweenInfo.new(0.2), {
-				BackgroundColor3 = color.Light(uipallet.Main, 0.14)
-			})
-		end)
-		textbutton.MouseLeave:Connect(function()
-			tween:Tween(textbkg, TweenInfo.new(0.2), {
-				BackgroundColor3 = color.Light(uipallet.Main, 0.034)
-			})
-		end)
-		local textbuttoncorner = Instance.new('UICorner')
-		textbuttoncorner.CornerRadius = UDim.new(0, 4)
-		textbuttoncorner.Parent = textbutton
-		local textbuttonicon = Instance.new('ImageLabel')
-		textbuttonicon.Size = UDim2.fromOffset(12, 12)
-		textbuttonicon.Position = UDim2.fromScale(0.5, 0.5)
-		textbuttonicon.AnchorPoint = Vector2.new(0.5, 0.5)
-		textbuttonicon.BackgroundTransparency = 1
-		textbuttonicon.Image = getcustomasset('newvape/assets/new/add.png')
-		textbuttonicon.ImageColor3 = Color3.fromHSV(0.46, 0.96, 0.52)
-		textbuttonicon.Parent = textbutton
-		local childrenlist = Instance.new('Frame')
-		childrenlist.Size = UDim2.new(1, 0, 1, -40)
-		childrenlist.Position = UDim2.fromOffset(0, 40)
-		childrenlist.BackgroundTransparency = 1
-		childrenlist.Parent = hotbarlist
-		local windowlist = Instance.new('UIListLayout')
-		windowlist.SortOrder = Enum.SortOrder.LayoutOrder
-		windowlist.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		windowlist.Padding = UDim.new(0, 3)
-		windowlist.Parent = childrenlist
-		windowlist:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
-			if vape.ThreadFix then
-				setthreadidentity(8)
-			end
-			hotbarlist.Size = UDim2.fromOffset(220, math.min(43 + windowlist.AbsoluteContentSize.Y / vape.guiscale.Scale, 603))
-		end)
-		textbutton.MouseButton1Click:Connect(function()
-			optionapi:AddHotbar()
-		end)
-		optionapi.Window = CreateWindow(optionapi)
-	
-		function optionapi:Save(savetab)
-			local hotbars = {}
-			for _, v in self.Hotbars do
-				table.insert(hotbars, v.Hotbar)
-			end
-			savetab.HotbarList = {
-				Selected = self.Selected,
-				Hotbars = hotbars
-			}
-		end
-	
-		function optionapi:Load(savetab)
-			for _, v in self.Hotbars do
-				v.Object:ClearAllChildren()
-				v.Object:Destroy()
-				table.clear(v.Hotbar)
-			end
-			table.clear(self.Hotbars)
-			for _, v in savetab.Hotbars do
-				self:AddHotbar(v)
-			end
-			self.Selected = savetab.Selected or 1
-		end
-	
-		function optionapi:AddHotbar(data)
-			local hotbardata = {Hotbar = data or {}}
-			table.insert(self.Hotbars, hotbardata)
-			local hotbar = Instance.new('TextButton')
-			hotbar.Size = UDim2.fromOffset(200, 27)
-			hotbar.BackgroundColor3 = table.find(self.Hotbars, hotbardata) == self.Selected and color.Light(uipallet.Main, 0.034) or uipallet.Main
-			hotbar.Text = ''
-			hotbar.AutoButtonColor = false
-			hotbar.Parent = childrenlist
-			hotbardata.Object = hotbar
-			local hotbarcorner = Instance.new('UICorner')
-			hotbarcorner.CornerRadius = UDim.new(0, 4)
-			hotbarcorner.Parent = hotbar
-			for i = 1, 9 do
-				local slot = Instance.new('ImageLabel')
-				slot.Name = 'Slot'..i
-				slot.Size = UDim2.fromOffset(17, 18)
-				slot.Position = UDim2.fromOffset(-7 + (i * 18), 5)
-				slot.BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
-				slot.Image = hotbardata.Hotbar[tostring(i)] and bedwars.getIcon({itemType = hotbardata.Hotbar[tostring(i)]}, true) or ''
-				slot.BorderSizePixel = 0
-				slot.Parent = hotbar
-			end
-			hotbar.MouseButton1Click:Connect(function()
-				local ind = table.find(optionapi.Hotbars, hotbardata)
-				if ind == optionapi.Selected then
-					vape.gui.ScaledGui.ClickGui.Visible = false
-					optionapi.Window.Visible = true
-					for i = 1, 9 do
-						optionapi.Window['Slot'..i].ImageLabel.Image = hotbardata.Hotbar[tostring(i)] and bedwars.getIcon({itemType = hotbardata.Hotbar[tostring(i)]}, true) or ''
-					end
-				else
-					if optionapi.Hotbars[optionapi.Selected] then
-						optionapi.Hotbars[optionapi.Selected].Object.BackgroundColor3 = uipallet.Main
-					end
-					hotbar.BackgroundColor3 = color.Light(uipallet.Main, 0.034)
-					optionapi.Selected = ind
-				end
-			end)
-			local close = Instance.new('ImageButton')
-			close.Name = 'Close'
-			close.Size = UDim2.fromOffset(16, 16)
-			close.Position = UDim2.new(1, -23, 0, 6)
-			close.BackgroundColor3 = Color3.new(1, 1, 1)
-			close.BackgroundTransparency = 1
-			close.Image = getcustomasset('newvape/assets/new/closemini.png')
-			close.ImageColor3 = color.Light(uipallet.Text, 0.2)
-			close.ImageTransparency = 0.5
-			close.AutoButtonColor = false
-			close.Parent = hotbar
-			local closecorner = Instance.new('UICorner')
-			closecorner.CornerRadius = UDim.new(1, 0)
-			closecorner.Parent = close
-			close.MouseEnter:Connect(function()
-				close.ImageTransparency = 0.3
-				tween:Tween(close, TweenInfo.new(0.2), {
-					BackgroundTransparency = 0.6
-				})
-			end)
-			close.MouseLeave:Connect(function()
-				close.ImageTransparency = 0.5
-				tween:Tween(close, TweenInfo.new(0.2), {
-					BackgroundTransparency = 1
-				})
-			end)
-			close.MouseButton1Click:Connect(function()
-				local ind = table.find(self.Hotbars, hotbardata)
-				local obj = self.Hotbars[self.Selected]
-				local obj2 = self.Hotbars[ind]
-				if obj and obj2 then
-					obj2.Object:ClearAllChildren()
-					obj2.Object:Destroy()
-					table.remove(self.Hotbars, ind)
-					ind = table.find(self.Hotbars, obj)
-					self.Selected = table.find(self.Hotbars, obj) or 1
-				end
-			end)
-		end
-	
-		api.Options.HotbarList = optionapi
-	
-		return optionapi
-	end
-	
-	local function getBlock()
-		local clone = table.clone(store.inventory.inventory.items)
-		table.sort(clone, function(a, b)
-			return a.amount < b.amount
-		end)
-	
-		for _, item in clone do
-			local block = bedwars.ItemMeta[item.itemType].block
-			if block and not block.seeThrough then
-				return item
-			end
-		end
-	end
-	
-	local function getCustomItem(v)
-		if v == 'diamond_sword' then
-			local sword = store.tools.sword
-			v = sword and sword.itemType or 'wood_sword'
-		elseif v == 'diamond_pickaxe' then
-			local pickaxe = store.tools.stone
-			v = pickaxe and pickaxe.itemType or 'wood_pickaxe'
-		elseif v == 'diamond_axe' then
-			local axe = store.tools.wood
-			v = axe and axe.itemType or 'wood_axe'
-		elseif v == 'wood_bow' then
-			local bow = getBow()
-			v = bow and bow.itemType or 'wood_bow'
-		elseif v == 'wool_white' then
-			local block = getBlock()
-			v = block and block.itemType or 'wool_white'
-		end
-	
-		return v
-	end
-	
-	local function findItemInTable(tab, item)
-		for slot, v in tab do
-			if item.itemType == getCustomItem(v) then
-				return tonumber(slot)
-			end
-		end
-	end
-	
-	local function findInHotbar(item)
-		for i, v in store.inventory.hotbar do
-			if v.item and v.item.itemType == item.itemType then
-				return i - 1, v.item
-			end
-		end
-	end
-	
-	local function findInInventory(item)
-		for _, v in store.inventory.inventory.items do
-			if v.itemType == item.itemType then
-				return v
-			end
-		end
-	end
-	
-	local function dispatch(...)
-		bedwars.Store:dispatch(...)
-		vapeEvents.InventoryChanged.Event:Wait()
-	end
-	
-	local function sortCallback()
-		if Active then return end
-		Active = true
-		local items = (List.Hotbars[List.Selected] and List.Hotbars[List.Selected].Hotbar or {})
-	
-		for _, v in store.inventory.inventory.items do
-			local slot = findItemInTable(items, v)
-			if slot then
-				local olditem = store.inventory.hotbar[slot]
-				if olditem.item and olditem.item.itemType == v.itemType then continue end
-				if olditem.item then
-					dispatch({
-						type = 'InventoryRemoveFromHotbar',
-						slot = slot - 1
-					})
-				end
-	
-				local newslot = findInHotbar(v)
-				if newslot then
-					dispatch({
-						type = 'InventoryRemoveFromHotbar',
-						slot = newslot
-					})
-					if olditem.item then
-						dispatch({
-							type = 'InventoryAddToHotbar',
-							item = findInInventory(olditem.item),
-							slot = newslot
-						})
-					end
-				end
-	
-				dispatch({
-					type = 'InventoryAddToHotbar',
-					item = findInInventory(v),
-					slot = slot - 1
-				})
-			elseif Clear.Enabled then
-				local newslot = findInHotbar(v)
-				if newslot then
-				   	dispatch({
-						type = 'InventoryRemoveFromHotbar',
-						slot = newslot
-					})
-				end
-			end
-		end
-	
-		Active = false
-	end
-	
-	AutoHotbar = vape.Categories.Inventory:CreateModule({
-		Name = 'AutoHotbar',
-		Function = function(callback)
-			if callback then
-				task.spawn(sortCallback)
-				if Mode.Value == 'On Key' then
-					AutoHotbar:Toggle()
-					return
-				end
-	
-				AutoHotbar:Clean(vapeEvents.InventoryAmountChanged.Event:Connect(sortCallback))
-			end
-		end,
-		Tooltip = 'Automatically arranges hotbar to your liking.'
-	})
-	Mode = AutoHotbar:CreateDropdown({
-		Name = 'Activation',
-		List = {'Toggle', 'On Key'},
-		Function = function()
-			if AutoHotbar.Enabled then
-				AutoHotbar:Toggle()
-				AutoHotbar:Toggle()
-			end
-		end
-	})
-	Clear = AutoHotbar:CreateToggle({Name = 'Clear Hotbar'})
-	List = AutoHotbar:CreateHotbarList({})
+    local Value
+    local oldclickhold, oldshowprogress
+    
+    local FastConsume = vape.Categories.Inventory:CreateModule({
+        Name = 'FastConsume',
+        Function = function(callback)
+            if callback then
+                oldclickhold = bedwars.ClickHold.startClick
+                oldshowprogress = bedwars.ClickHold.showProgress
+                bedwars.ClickHold.startClick = function(self)
+                    self.startedClickTime = tick()
+                    local handle = self:showProgress()
+                    local clicktime = self.startedClickTime
+                    bedwars.RuntimeLib.Promise.defer(function()
+                        task.wait(self.durationSeconds * (Value.Value / 40))
+                        if handle == self.handle and clicktime == self.startedClickTime and self.closeOnComplete then
+                            self:hideProgress()
+                            if self.onComplete then self.onComplete() end
+                            if self.onPartialComplete then self.onPartialComplete(1) end
+                            self.startedClickTime = -1
+                        end
+                    end)
+                end
+    
+                bedwars.ClickHold.showProgress = function(self)
+                    local roact = debug.getupvalue(oldshowprogress, 1)
+                    local countdown = roact.mount(roact.createElement('ScreenGui', {}, { roact.createElement('Frame', {
+                        [roact.Ref] = self.wrapperRef,
+                        Size = UDim2.new(),
+                        Position = UDim2.fromScale(0.5, 0.55),
+                        AnchorPoint = Vector2.new(0.5, 0),
+                        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+                        BackgroundTransparency = 0.8
+                    }, { roact.createElement('Frame', {
+                        [roact.Ref] = self.progressRef,
+                        Size = UDim2.fromScale(0, 1),
+                        BackgroundColor3 = Color3.new(1, 1, 1),
+                        BackgroundTransparency = 0.5
+                    }) }) }), lplr:FindFirstChild('PlayerGui'))
+    
+                    self.handle = countdown
+                    local sizetween = tweenService:Create(self.wrapperRef:getValue(), TweenInfo.new(0.1), {
+                        Size = UDim2.fromScale(0.11, 0.005)
+                    })
+                    local countdowntween = tweenService:Create(self.progressRef:getValue(), TweenInfo.new(self.durationSeconds * (Value.Value / 100), Enum.EasingStyle.Linear), {
+                        Size = UDim2.fromScale(1, 1)
+                    })
+    
+                    sizetween:Play()
+                    countdowntween:Play()
+                    table.insert(self.tweens, countdowntween)
+                    table.insert(self.tweens, sizetween)
+                    
+                    return countdown
+                end
+            else
+                bedwars.ClickHold.startClick = oldclickhold
+                bedwars.ClickHold.showProgress = oldshowprogress
+                oldclickhold = nil
+                oldshowprogress = nil
+            end
+        end,
+        Tooltip = 'Use/Consume items quicker.'
+    })
+    Value = FastConsume:CreateSlider({
+        Name = 'Multiplier',
+        Min = 0,
+        Max = 100
+    })
 end)
-	
+
 run(function()
-	local Value
-	local oldclickhold, oldshowprogress
-	
-	local FastConsume = vape.Categories.Inventory:CreateModule({
-		Name = 'FastConsume',
-		Function = function(callback)
-			if callback then
-				oldclickhold = bedwars.ClickHold.startClick
-				oldshowprogress = bedwars.ClickHold.showProgress
-				bedwars.ClickHold.startClick = function(self)
-					self.startedClickTime = tick()
-					local handle = self:showProgress()
-					local clicktime = self.startedClickTime
-					bedwars.RuntimeLib.Promise.defer(function()
-						task.wait(self.durationSeconds * (Value.Value / 40))
-						if handle == self.handle and clicktime == self.startedClickTime and self.closeOnComplete then
-							self:hideProgress()
-							if self.onComplete then self.onComplete() end
-							if self.onPartialComplete then self.onPartialComplete(1) end
-							self.startedClickTime = -1
-						end
-					end)
-				end
-	
-				bedwars.ClickHold.showProgress = function(self)
-					local roact = debug.getupvalue(oldshowprogress, 1)
-					local countdown = roact.mount(roact.createElement('ScreenGui', {}, { roact.createElement('Frame', {
-						[roact.Ref] = self.wrapperRef,
-						Size = UDim2.new(),
-						Position = UDim2.fromScale(0.5, 0.55),
-						AnchorPoint = Vector2.new(0.5, 0),
-						BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-						BackgroundTransparency = 0.8
-					}, { roact.createElement('Frame', {
-						[roact.Ref] = self.progressRef,
-						Size = UDim2.fromScale(0, 1),
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 0.5
-					}) }) }), lplr:FindFirstChild('PlayerGui'))
-	
-					self.handle = countdown
-					local sizetween = tweenService:Create(self.wrapperRef:getValue(), TweenInfo.new(0.1), {
-						Size = UDim2.fromScale(0.11, 0.005)
-					})
-					local countdowntween = tweenService:Create(self.progressRef:getValue(), TweenInfo.new(self.durationSeconds * (Value.Value / 100), Enum.EasingStyle.Linear), {
-						Size = UDim2.fromScale(1, 1)
-					})
-	
-					sizetween:Play()
-					countdowntween:Play()
-					table.insert(self.tweens, countdowntween)
-					table.insert(self.tweens, sizetween)
-					
-					return countdown
-				end
-			else
-				bedwars.ClickHold.startClick = oldclickhold
-				bedwars.ClickHold.showProgress = oldshowprogress
-				oldclickhold = nil
-				oldshowprogress = nil
-			end
-		end,
-		Tooltip = 'Use/Consume items quicker.'
-	})
-	Value = FastConsume:CreateSlider({
-		Name = 'Multiplier',
-		Min = 0,
-		Max = 100
-	})
-end)
-	
-run(function()
-	local FastDrop
-	
-	FastDrop = vape.Categories.Inventory:CreateModule({
-		Name = 'FastDrop',
-		Function = function(callback)
-			if callback then
-				repeat
-					if entitylib.isAlive and (not store.inventory.opened) and (inputService:IsKeyDown(Enum.KeyCode.H) or inputService:IsKeyDown(Enum.KeyCode.Backspace)) and inputService:GetFocusedTextBox() == nil then
-						task.spawn(bedwars.ItemDropController.dropItemInHand)
-						task.wait()
-					else
-						task.wait(0.1)
-					end
-				until not FastDrop.Enabled
-			end
-		end,
-		Tooltip = 'Drops items fast when you hold Q'
-	})
+    local FastDrop
+    
+    FastDrop = vape.Categories.Inventory:CreateModule({
+        Name = 'FastDrop',
+        Function = function(callback)
+            if callback then
+                repeat
+                    if entitylib.isAlive and (not store.inventory.opened) and (inputService:IsKeyDown(Enum.KeyCode.H) or inputService:IsKeyDown(Enum.KeyCode.Backspace)) and inputService:GetFocusedTextBox() == nil then
+                        task.spawn(bedwars.ItemDropController.dropItemInHand)
+                        task.wait()
+                    else
+                        task.wait(0.1)
+                    end
+                until not FastDrop.Enabled
+            end
+        end,
+        Tooltip = 'Drops items fast when you hold Q'
+    })
 end)
 	
 run(function()
@@ -7310,7 +7096,7 @@ run(function()
 		end
 	end
 	
-	BedPlates = vape.Categories.Minigames:CreateModule({
+	BedPlates = vape.Categories.Render:CreateModule({
 		Name = 'BedPlates',
 		Function = function(callback)
 			if callback then
@@ -7363,11 +7149,14 @@ end)
 	
 run(function()
 	local Breaker
+	local Mode
 	local Range
 	local BreakSpeed
 	local UpdateRate
 	local Custom
 	local Bed
+	local Tesla
+	local Hive
 	local LuckyBlock
 	local IronOre
 	local Effect
@@ -7376,106 +7165,117 @@ run(function()
 	local SelfBreak
 	local InstantBreak
 	local LimitItem
+	local Wallcheck
+	local AutoTool
 	local customlist, parts = {}, {}
 	
 	local function customHealthbar(self, blockRef, health, maxHealth, changeHealth, block)
-		if block:GetAttribute('NoHealthbar') then return end
-		if not self.healthbarPart or not self.healthbarBlockRef or self.healthbarBlockRef.blockPosition ~= blockRef.blockPosition then
-			self.healthbarMaid:DoCleaning()
-			self.healthbarBlockRef = blockRef
-			local create = bedwars.Roact.createElement
-			local percent = math.clamp(health / maxHealth, 0, 1)
-			local cleanCheck = true
-			local part = Instance.new('Part')
-			part.Size = Vector3.one
-			part.CFrame = CFrame.new(bedwars.BlockController:getWorldPosition(blockRef.blockPosition))
-			part.Transparency = 1
-			part.Anchored = true
-			part.CanCollide = false
-			part.Parent = workspace
-			self.healthbarPart = part
-			bedwars.QueryUtil:setQueryIgnored(self.healthbarPart, true)
+	    xpcall(function()
+	        if block:GetAttribute('NoHealthbar') then return end
+	        if not self.healthbarPart or not self.healthbarBlockRef or self.healthbarBlockRef.blockPosition ~= blockRef.blockPosition then
+	            if self.healthbarPart then
+	                bedwars.QueryUtil:setQueryIgnored(self.healthbarPart, true)
+	            end
+	            self.maid:DoCleaning()
+	            self.healthbarBlockRef = blockRef
+	            local create = bedwars.Roact.createElement
+	            local percent = math.clamp(health / maxHealth, 0, 1)
+	            local cleanCheck = true
+	            local part = Instance.new('Part')
+	            part.Size = Vector3.one
+	            part.CFrame = CFrame.new(bedwars.BlockController:getWorldPosition(blockRef.blockPosition))
+	            part.Transparency = 1
+	            part.Anchored = true
+	            part.CanCollide = false
+	            part.Parent = workspace
+	            bedwars.QueryUtil:setQueryIgnored(part, true)
+	            self.healthbarPart = part
 	
-			local mounted = bedwars.Roact.mount(create('BillboardGui', {
-				Size = UDim2.fromOffset(249, 102),
-				StudsOffset = Vector3.new(0, 2.5, 0),
-				Adornee = part,
-				MaxDistance = 40,
-				AlwaysOnTop = true
-			}, {
-				create('Frame', {
-					Size = UDim2.fromOffset(160, 50),
-					Position = UDim2.fromOffset(44, 32),
-					BackgroundColor3 = Color3.new(),
-					BackgroundTransparency = 0.5
-				}, {
-					create('UICorner', {CornerRadius = UDim.new(0, 5)}),
-					create('ImageLabel', {
-						Size = UDim2.new(1, 89, 1, 52),
-						Position = UDim2.fromOffset(-48, -31),
-						BackgroundTransparency = 1,
-						Image = getcustomasset('newvape/assets/new/blur.png'),
-						ScaleType = Enum.ScaleType.Slice,
-						SliceCenter = Rect.new(52, 31, 261, 502)
-					}),
-					create('TextLabel', {
-						Size = UDim2.fromOffset(145, 14),
-						Position = UDim2.fromOffset(13, 12),
-						BackgroundTransparency = 1,
-						Text = bedwars.ItemMeta[block.Name].displayName or block.Name,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						TextYAlignment = Enum.TextYAlignment.Top,
-						TextColor3 = Color3.new(),
-						TextScaled = true,
-						Font = Enum.Font.Arial
-					}),
-					create('TextLabel', {
-						Size = UDim2.fromOffset(145, 14),
-						Position = UDim2.fromOffset(12, 11),
-						BackgroundTransparency = 1,
-						Text = bedwars.ItemMeta[block.Name].displayName or block.Name,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						TextYAlignment = Enum.TextYAlignment.Top,
-						TextColor3 = color.Dark(uipallet.Text, 0.16),
-						TextScaled = true,
-						Font = Enum.Font.Arial
-					}),
-					create('Frame', {
-						Size = UDim2.fromOffset(138, 4),
-						Position = UDim2.fromOffset(12, 32),
-						BackgroundColor3 = uipallet.Main
-					}, {
-						create('UICorner', {CornerRadius = UDim.new(1, 0)}),
-						create('Frame', {
-							[bedwars.Roact.Ref] = self.healthbarProgressRef,
-							Size = UDim2.fromScale(percent, 1),
-							BackgroundColor3 = Color3.fromHSV(math.clamp(percent / 2.5, 0, 1), 0.89, 0.75)
-						}, {create('UICorner', {CornerRadius = UDim.new(1, 0)})})
-					})
-				})
-			}), part)
+	            local mounted = bedwars.Roact.mount(create('BillboardGui', {
+	                Size = UDim2.fromOffset(249, 102),
+	                StudsOffset = Vector3.new(0, 2.5, 0),
+	                Adornee = part,
+	                MaxDistance = 40,
+	                AlwaysOnTop = true
+	            }, {
+	                create('Frame', {
+	                    Size = UDim2.fromOffset(160, 50),
+	                    Position = UDim2.fromOffset(44, 32),
+	                    BackgroundColor3 = uipallet.Main,
+	                    BackgroundTransparency = 0.5
+	                }, {
+	                    create('UICorner', {CornerRadius = UDim.new(0, 5)}),
+	                    create('ImageLabel', {
+	                        Size = UDim2.new(1, 89, 1, 52),
+	                        Position = UDim2.fromOffset(-48, -31),
+	                        BackgroundTransparency = 1,
+	                        Image = getcustomasset('catsix/assets/new/blur.png'),
+	                        ScaleType = Enum.ScaleType.Slice,
+	                        SliceCenter = Rect.new(52, 31, 261, 502)
+	                    }),
+	                    create('TextLabel', {
+	                        Size = UDim2.fromOffset(145, 14),
+	                        Position = UDim2.fromOffset(13, 12),
+	                        BackgroundTransparency = 1,
+	                        Text = bedwars.ItemMeta[block.Name].displayName or block.Name,
+	                        TextXAlignment = Enum.TextXAlignment.Left,
+	                        TextYAlignment = Enum.TextYAlignment.Top,
+	                        TextColor3 = Color3.new(),
+	                        TextScaled = true,
+	                        Font = Enum.Font.Arial
+	                    }),
+	                    create('TextLabel', {
+	                        Size = UDim2.fromOffset(145, 14),
+	                        Position = UDim2.fromOffset(12, 11),
+	                        BackgroundTransparency = 1,
+	                        Text = bedwars.ItemMeta[block.Name].displayName or block.Name,
+	                        TextXAlignment = Enum.TextXAlignment.Left,
+	                        TextYAlignment = Enum.TextYAlignment.Top,
+	                        TextColor3 = color.Dark(uipallet.Text, 0.16),
+	                        TextScaled = true,
+	                        Font = Enum.Font.Arial
+	                    }),
+	                    create('Frame', {
+	                        Size = UDim2.fromOffset(138, 4),
+	                        Position = UDim2.fromOffset(12, 32),
+	                        BackgroundColor3 = uipallet.Main
+	                    }, {
+	                        create('UICorner', {CornerRadius = UDim.new(1, 0)}),
+	                        create('Frame', {
+	                            [bedwars.Roact.Ref] = self.blockHealthbar.healthbarProgressRef,
+	                            Size = UDim2.fromScale(percent, 1),
+	                            BackgroundColor3 = Color3.fromHSV(math.clamp(percent / 2.5, 0, 1), 0.89, 0.75)
+	                        }, {create('UICorner', {CornerRadius = UDim.new(1, 0)})})
+	                    })
+	                })
+	            }), part)
 	
-			self.healthbarMaid:GiveTask(function()
-				cleanCheck = false
-				self.healthbarBlockRef = nil
-				bedwars.Roact.unmount(mounted)
-				if self.healthbarPart then
-					self.healthbarPart:Destroy()
-				end
-				self.healthbarPart = nil
-			end)
+	            self.maid:GiveTask(function()
+	                cleanCheck = false
+	                self.healthbarBlockRef = nil
+	                bedwars.Roact.unmount(mounted)
+	                if self.healthbarPart then
+	                    self.healthbarPart:Destroy()
+	                end
+	                self.healthbarPart = nil
+	            end)
 	
-			bedwars.RuntimeLib.Promise.delay(5):andThen(function()
-				if cleanCheck then
-					self.healthbarMaid:DoCleaning()
-				end
-			end)
-		end
+	            bedwars.RuntimeLib.Promise.delay(5):andThen(function()
+	                if cleanCheck then
+	                    self.maid:DoCleaning()
+	                end
+	            end)
+	        end
 	
-		local newpercent = math.clamp((health - changeHealth) / maxHealth, 0, 1)
-		tweenService:Create(self.healthbarProgressRef:getValue(), TweenInfo.new(0.3), {
-			Size = UDim2.fromScale(newpercent, 1), BackgroundColor3 = Color3.fromHSV(math.clamp(newpercent / 2.5, 0, 1), 0.89, 0.75)
-		}):Play()
+	        local newpercent = math.clamp((health - changeHealth) / maxHealth, 0, 1)
+	        tweenService:Create(self.blockHealthbar.healthbarProgressRef:getValue(), TweenInfo.new(0.3), {
+	            Size = UDim2.fromScale(newpercent, 1), BackgroundColor3 = Color3.fromHSV(math.clamp(newpercent / 2.5, 0, 1), 0.89, 0.75)
+	        }):Play()
+	    end, function(...)
+	        if shared.VapeDeveloper then
+	            warn(...)
+	        end
+	    end)
 	end
 	
 	local hit = 0
@@ -7489,7 +7289,7 @@ run(function()
 				if LimitItem.Enabled and not (store.hand.tool and bedwars.ItemMeta[store.hand.tool.Name].breakBlock) then continue end
 	
 				hit += 1
-				local target, path, endpos = bedwars.breakBlock(v, Effect.Enabled, Animation.Enabled, CustomHealth.Enabled and customHealthbar or nil, InstantBreak.Enabled)
+				local target, path, endpos = bedwars.breakBlock(v, Effect.Enabled, Animation.Enabled, CustomHealth.Enabled and customHealthbar or nil, AutoTool.Enabled, Wallcheck.Enabled, breakmethods[Mode.Value])
 				if path then
 					local currentnode = target
 					for _, part in parts do
@@ -7510,7 +7310,7 @@ run(function()
 		return false
 	end
 	
-	Breaker = vape.Categories.Minigames:CreateModule({
+	Breaker = vape.Categories.World:CreateModule({
 		Name = 'Breaker',
 		Function = function(callback)
 			if callback then
@@ -7532,8 +7332,26 @@ run(function()
 				end
 	
 				local beds = collection('bed', Breaker)
+				local teslas = collection('tesla-trap', Breaker, function(tab, obj)
+	                task.delay(0.1, function()
+	                    if not Breaker.Enabled or not obj.Parent then return end
+	                    local player = playersService:GetPlayerByUserId(obj:GetAttribute('PlacedByUserId'))
+	                    if player and player:GetAttribute('Team') ~= lplr:GetAttribute('Team') then
+	                        table.insert(tab, obj)
+	                    end
+	                end)
+	            end)
+				local hives = collection('beehive', Breaker, function(tab, obj)
+	                task.delay(0.1, function()
+	                    if not Breaker.Enabled or not obj.Parent then return end
+	                    local player = playersService:GetPlayerByUserId(obj:GetAttribute('PlacedByUserId'))
+	                    if player and player:GetAttribute('Team') ~= lplr:GetAttribute('Team') then
+	                        table.insert(tab, obj)
+	                    end
+	                end)
+	            end)
 				local luckyblock = collection('LuckyBlock', Breaker)
-				local ironores = collection('iron-ore', Breaker)
+				local ironores = collection('iron_ore_mesh_block', Breaker)
 				customlist = collection('block', Breaker, function(tab, obj)
 					if table.find(Custom.ListEnabled, obj.Name) then
 						table.insert(tab, obj)
@@ -7547,6 +7365,8 @@ run(function()
 						local localPosition = entitylib.character.RootPart.Position
 	
 						if attemptBreak(Bed.Enabled and beds, localPosition) then continue end
+						if attemptBreak(Hive.Enabled and hives, localPosition) then continue end
+						if attemptBreak(Tesla.Enabled and teslas, localPosition) then continue end
 						if attemptBreak(customlist, localPosition) then continue end
 						if attemptBreak(LuckyBlock.Enabled and luckyblock, localPosition) then continue end
 						if attemptBreak(IronOre.Enabled and ironores, localPosition) then continue end
@@ -7565,6 +7385,11 @@ run(function()
 			end
 		end,
 		Tooltip = 'Break blocks around you automatically'
+	})
+	Mode = Breaker:CreateDropdown({
+		Name = 'Break mode',
+		List = {'Health', 'Distance'},
+		Default = 'Health'
 	})
 	Range = Breaker:CreateSlider({
 		Name = 'Break range',
@@ -7606,6 +7431,14 @@ run(function()
 		Name = 'Break Bed',
 		Default = true
 	})
+	Tesla = Breaker:CreateToggle({
+	    Name = 'Break Tesla',
+	    Default = true
+	})
+	Hive = Breaker:CreateToggle({
+	    Name = 'Break Hive',
+	    Default = true
+	})
 	LuckyBlock = Breaker:CreateToggle({
 		Name = 'Break Lucky Block',
 		Default = true
@@ -7631,12 +7464,3407 @@ run(function()
 	Animation = Breaker:CreateToggle({Name = 'Animation'})
 	SelfBreak = Breaker:CreateToggle({Name = 'Self Break'})
 	InstantBreak = Breaker:CreateToggle({Name = 'Instant Break'})
+	Wallcheck = Breaker:CreateToggle({
+		Name = 'Legit mode',
+		Default = true,
+		Tooltip = 'Checks for blocks inside the bed instead of directly targetting bed'
+	})
+	AutoTool = Breaker:CreateToggle({
+		Name = 'Auto Tool',
+		Tooltip = 'Visualises tool switching on ur client'
+	})
 	LimitItem = Breaker:CreateToggle({
 		Name = 'Limit to items',
 		Tooltip = 'Only breaks when tools are held'
 	})
 end)
+
+run(function()
+    local MouseTP
+    local Movement
+    local Mode
+    
+    local rayParams = RaycastParams.new()
+    rayParams.RespectCanCollide = true
+    rayParams.FilterType = Enum.RaycastFilterType.Include
+    
+    local MouseTPs = {
+    	Items = function(position)
+    		local item = getItem('telepearl') or getItem('fireball')
+    		local localPosition = entitylib.character.RootPart.Position
+    		if item then
+    			if item.itemType == 'telepearl' then
+    				local meta = bedwars.ProjectileMeta.telepearl
+    				local calc = prediction.SolveTrajectory(localPosition, meta.launchVelocity, meta.gravitationalAcceleration, position, Vector3.zero, workspace.Gravity, 0, 0)
+    				if calc then
+    					position = calc
+    				end
+    
+    				local shootPosition = (CFrame.new(localPosition, position) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
+    				switchItem(item.tool)
+    				bedwars.Handler:Get('ProjectileFire'):Fire('CallServerAsync',
+    					item.tool,
+    					'telepearl',
+    					'telepearl',
+    					shootPosition,
+    					localPosition,
+    					CFrame.lookAt(localPosition, position).LookVector * meta.launchVelocity,
+    					httpService:GenerateGUID(true),
+    					{
+    						drawDurationSeconds = 1,
+    						shotId = httpService:GenerateGUID(false),
+    					},
+    					workspace:GetServerTimeNow() - 0.045
+    				)
+    				:andThen(function(result)
+    					if result then
+    					end
+    				end)
+    				return true
+    			elseif item.itemType == 'fireball' and (localPosition - Vector3.new(position.X, localPosition.Y, position.Z)).Magnitude <= 200 then
+    				local root = entitylib.character.RootPart
+    				local ray = workspace:Raycast(localPosition, Vector3.new(0, -1000, 0), rayParams)
+    				if ray then
+    					localPosition = ray.Position + Vector3.new(0, entitylib.character.HipHeight or 2, 0)
+    					root.Velocity = Vector3.zero
+    					root.CFrame = CFrame.new(localPosition)
+    
+    					MouseTP:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
+    						if damageTable.entityInstance == lplr.Character and damageTable.fromEntity == lplr.Character and (not damageTable.knockbackMultiplier or not damageTable.knockbackMultiplier.disabled) then
+    							local knockbackBoost = bedwars.KnockbackUtil.calculateKnockbackVelocity(Vector3.one, 1, {
+    								vertical = 0,
+    								horizontal = (damageTable.knockbackMultiplier and damageTable.knockbackMultiplier.horizontal or 1)
+    							}).Magnitude * 1.1
+    
+    							if knockbackBoost >= 38 then
+    								repeat
+    									task.wait()
+    								until (root.Position - position).Magnitude <= 1
+    							end
+    						end
+    					end))
+    
+    					local shootPosition = (CFrame.new(localPosition, position) * CFrame.new(Vector3.new(-bedwars.BowConstantsTable.RelX, -bedwars.BowConstantsTable.RelY, -bedwars.BowConstantsTable.RelZ))).Position
+    					switchItem(item.tool)
+    					bedwars.Handler:Get('ProjectileFire'):Fire('CallServerAsync',
+    						item.tool,
+    						'fireball',
+    						'fireball',
+    						shootPosition,
+    						localPosition,
+    						Vector3.new(0, -68, 0),
+    						httpService:GenerateGUID(true),
+    						{
+    							drawDurationSeconds = 1,
+    							shotId = httpService:GenerateGUID(false),
+    						},
+    						workspace:GetServerTimeNow() - 0.045
+    					)
+    					:andThen(function(result)
+    						if result then
+    							bedwars.AudioManager:playAudio('rbxassetid://7192289445')
+    						end
+    					end)
+    					task.wait(2.5)
+    					return true
+    				end
+    			end
+    		end
+    		return false
+    	end,
+    	Kits = function() end
+    }
+    
+    MouseTP = vape.Categories.Blatant:CreateModule({
+    	Name = 'MouseTP',
+    	Function = function(callback)
+    		if callback then
+    			local position = nil
+    			if Mode.Value == 'Mouse' then
+    				rayParams.FilterDescendantsInstances = { workspace:WaitForChild('Map', 9e9) }
+    				local ray = cloneref(lplr:GetMouse()).UnitRay
+    				ray = workspace:Raycast(ray.Origin, ray.Direction * 10000, rayParams)
+    				position = ray and ray.Position + Vector3.new(0, entitylib.character.HipHeight or 2, 0)
+    			elseif Mode.Value == 'Player' then
+    				local ent = entitylib.EntityMouse({
+    					Range = math.huge,
+    					Part = 'RootPart',
+    					Players = true,
+    				})
+    				position = ent and ent.RootPart.Position
+    			end
+    
+    			if position then
+    				if Movement.Value == 'All' then
+    					if not MouseTPs.Kits(position) and not MouseTPs.Items(position) then
+    						notif('MouseTP', 'Couldn\'t find an item or a kit to teleport with', 5)
+    					end
+    				elseif not MouseTPs[Movement.Value](position) then
+    					notif('MouseTP', `Couldn\'t find {Movement.Value:lower()} to teleport with`, 5)
+    				end
+    			else
+    				notif('MouseTP', 'No position found.', 5)
+    			end
+    			if MouseTP.Enabled then
+    				MouseTP:Toggle()
+    			end
+    		end
+    	end,
+        Tooltip = 'Teleports to a selected position'
+    })
+    
+    Mode = MouseTP:CreateDropdown({
+    	Name = 'Mode',
+    	List = {'Mouse', 'Player'},
+    	Tooltip = 'Where you\'re going to teleport to',
+    })
+    Movement = MouseTP:CreateDropdown({
+    	Name = 'Movement',
+    	List = {'All', 'Kits', 'Items'},
+    	Tooltip = 'All - Uses Kits & Items to teleport',
+    })
+end)
+run(function()
+    local old
+    local connection
+    local PartialDisabler
+    local HideKrystal
+    local originalAnimationId = nil
+    local skatingAnimationId = 507767968
+    local walkingAnimationId = 507766388 -- Standard walking animation
+    local krystalAnimationIds = {
+        507767968, -- skating animation
+        507766388, -- idle animation
+        14366558676 -- other krystal animation
+    }
+    local statusEffectHudHidden = false
+    local momentumBarHidden = false
+    local abilityButtonsHidden = false
+    local krystalSoundsStopped = {}
+    local walkingAnimationTrack = nil
+
+    -- Hide Krystal visual elements
+    local function hideKrystalVisuals()
+        if not entitylib.isAlive then return end
+        
+        local char = lplr.Character
+        local hum = char and char:FindFirstChild('Humanoid')
+        local animator = hum and hum:FindFirstChild('Animator')
+        
+        -- Stop all Krystal animations
+        if hum then
+            for _, track in pairs(hum:GetPlayingAnimationTracks()) do
+                local animId = tonumber(track.Animation.AnimationId:match('%d+'))
+                if animId and table.find(krystalAnimationIds, animId) then
+                    track:Stop()
+                end
+            end
+        end
+        
+        -- Play walking animation client-side
+        if animator and not walkingAnimationTrack then
+            local walkAnim = Instance.new('Animation')
+            walkAnim.AnimationId = 'rbxassetid://180426354' -- Standard Roblox walking animation
+            walkingAnimationTrack = animator:LoadAnimation(walkAnim, Enum.AnimationPriority.Movement)
+            walkingAnimationTrack:Play()
+        end
+        
+        -- Stop Krystal-related sounds
+        for _, child in pairs(char:GetDescendants()) do
+            if child:IsA('Sound') then
+                local name = child.Name:lower()
+                if name:find('skat') or name:find('krystal') or name:find('ice') or name:find('glacial') then
+                    if child.IsPlaying then
+                        child:Stop()
+                        table.insert(krystalSoundsStopped, child)
+                    end
+                end
+            end
+        end
+        
+        -- Hide status effect HUD (high speed skating)
+        local playerGui = lplr:FindFirstChild('PlayerGui')
+        if playerGui then
+            for _, child in pairs(playerGui:GetDescendants()) do
+                if child.Name == 'High Speed Skating' and child:IsA('ImageLabel') then
+                    child.Visible = false
+                    statusEffectHudHidden = true
+                end
+            end
+        end
+        
+        -- Hide MomentumBarUi
+        if playerGui then
+            for _, child in pairs(playerGui:GetDescendants()) do
+                if child.Name == 'MomentumBarUi' or child.Name == 'MomentumBar' then
+                    child.Visible = false
+                    momentumBarHidden = true
+                end
+            end
+        end
+        
+        -- Remove ability buttons (skating_freeze, skating_jump)
+        if playerGui then
+            for _, child in pairs(playerGui:GetDescendants()) do
+                if child.Name == 'skating_freeze' or child.Name == 'skating_jump' or child.Name == 'SkatingFreeze' or child.Name == 'SkatingJump' then
+                    child.Visible = false
+                    abilityButtonsHidden = true
+                end
+            end
+        end
+    end
+    
+    -- Restore Krystal visual elements
+    local function restoreKrystalVisuals()
+        if not entitylib.isAlive then return end
+        
+        local playerGui = lplr:FindFirstChild('PlayerGui')
+        
+        -- Stop walking animation
+        if walkingAnimationTrack then
+            walkingAnimationTrack:Stop()
+            walkingAnimationTrack:Destroy()
+            walkingAnimationTrack = nil
+        end
+        
+        -- Restore Krystal sounds
+        for _, sound in pairs(krystalSoundsStopped) do
+            if sound and sound.Parent then
+                pcall(function()
+                    sound:Play()
+                end)
+            end
+        end
+        table.clear(krystalSoundsStopped)
+        
+        -- Restore status effect HUD
+        if statusEffectHudHidden and playerGui then
+            for _, child in pairs(playerGui:GetDescendants()) do
+                if child.Name == 'High Speed Skating' and child:IsA('ImageLabel') then
+                    child.Visible = true
+                end
+            end
+            statusEffectHudHidden = false
+        end
+        
+        -- Restore MomentumBarUi
+        if momentumBarHidden and playerGui then
+            for _, child in pairs(playerGui:GetDescendants()) do
+                if child.Name == 'MomentumBarUi' or child.Name == 'MomentumBar' then
+                    child.Visible = true
+                end
+            end
+            momentumBarHidden = false
+        end
+        
+        -- Restore ability buttons
+        if abilityButtonsHidden and playerGui then
+            for _, child in pairs(playerGui:GetDescendants()) do
+                if child.Name == 'skating_freeze' or child.Name == 'skating_jump' or child.Name == 'SkatingFreeze' or child.Name == 'SkatingJump' then
+                    child.Visible = true
+                end
+            end
+            abilityButtonsHidden = false
+        end
+    end
+
+	AnticheatBypass = vape.Categories.Utility:CreateModule({
+        Name = 'AntiCheatBypass',
+        Function = function(callback)
+            if callback then
+                bedwars.GlacialSkaterController:updateMomentum(9e9)
+                old = bedwars.GlacialSkaterController.updateMomentum
+                bedwars.GlacialSkaterController.updateMomentum = function(self)
+                    self.momentum = 9e9
+                    self.lastMomentumReport = 9e9
+                    if bedwars.Client then
+                        pcall(function()
+                            bedwars.Client:Get('MomentumUpdate'):SendToServer({
+                                momentumValue = 9e9
+                            })
+                        end)
+                    end
+                end
+                bedwars.GlacialSkaterController:updateMomentum()
+
+                connection = task.spawn(function()
+                    while AnticheatBypass.Enabled do
+                        -- Handle Hide Krystal
+                        if HideKrystal.Enabled then
+                            hideKrystalVisuals()
+                        else
+                            restoreKrystalVisuals()
+                        end
+                        
+                        if PartialDisabler.Enabled then
+                            -- Partial disabler mode: oscillate between 0 and 9e9
+                            bedwars.GlacialSkaterController.momentum = 0
+                            bedwars.GlacialSkaterController.lastMomentumReport = 0
+                            if bedwars.Client then
+                                pcall(function()
+                                    bedwars.Client:Get('MomentumUpdate'):SendToServer({
+                                        momentumValue = 0
+                                    })
+                                end)
+                            end
+                            task.wait(0.01)
+
+                            bedwars.GlacialSkaterController.momentum = 9e9
+                            bedwars.GlacialSkaterController.lastMomentumReport = 9e9
+                            if bedwars.Client then
+                                pcall(function()
+                                    bedwars.Client:Get('MomentumUpdate'):SendToServer({
+                                        momentumValue = 9e9
+                                    })
+                                end)
+                            end
+                            task.wait(0.01)
+                        else
+                            -- Full bypass mode: stay at 9e9
+                            bedwars.GlacialSkaterController.momentum = 9e9
+                            bedwars.GlacialSkaterController.lastMomentumReport = 9e9
+                            if bedwars.Client then
+                                pcall(function()
+                                    bedwars.Client:Get('MomentumUpdate'):SendToServer({
+                                        momentumValue = 9e9
+                                    })
+                                end)
+                            end
+                            task.wait(0.02)
+                        end
+                    end
+                end)
+            else
+                if connection then
+                    connection = nil
+                end
+                bedwars.GlacialSkaterController.updateMomentum = old
+                -- Set momentum to 0 when disabled
+                bedwars.GlacialSkaterController.momentum = 0
+                bedwars.GlacialSkaterController.lastMomentumReport = 0
+                if bedwars.Client then
+                    pcall(function()
+                        bedwars.Client:Get('MomentumUpdate'):SendToServer({
+                            momentumValue = 0
+                        })
+                    end)
+                end
+                -- Restore Krystal visuals
+                restoreKrystalVisuals()
+            end
+        end
+    })
+    
+    PartialDisabler = AnticheatBypass:CreateToggle({
+        Name = 'Partial Disabler Mode',
+        Default = false,
+        Tooltip = 'Oscillates momentum between 0 and big number. When off, stays at big number.'
+    })
+    
+    HideKrystal = AnticheatBypass:CreateToggle({
+        Name = 'Hide Krystal',
+        Default = false,
+        Tooltip = 'Hides skating status effect, momentum bar, ability buttons, and replaces skating animation with walking'
+    })
+end)
+
+
+
+local LarpExploit
+local connection
+local rangeSlider
+local moveModeDropdown
+
+LarpExploit = vape.Categories.Utility:CreateModule({
+	Name = 'LarpExploit',
+	Function = function(callback)
+		if callback then
+			connection = task.spawn(function()
+				while LarpExploit.Enabled do
+					local Players = game:GetService("Players")
+					local localPlayer = Players.LocalPlayer
+					local localCharacter = localPlayer.Character
+					
+					if localCharacter and localCharacter:FindFirstChild("HumanoidRootPart") then
+						local localPosition = localCharacter.HumanoidRootPart.Position
+						local range = rangeSlider.Value or 10
+						local mode = moveModeDropdown.Value or 'Dust Mode'
+						
+						-- Dust mode works regardless of player proximity
+						if mode == 'Dust Mode' then
+							local BlockDebris = game:GetService("ReplicatedStorage").rbxts_include.node_modules["@rbxts"].net.out._NetManaged.BlockDebris
+							local raycastParams = RaycastParams.new()
+							raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+							raycastParams.FilterDescendantsInstances = {localCharacter}
+							
+							local rayResult = workspace:Raycast(localPosition, Vector3.new(0, -100, 0), raycastParams)
+							local targetPosition = rayResult and rayResult.Position or (localPosition - Vector3.new(0, 5, 0))
+							
+							BlockDebris:FireServer({
+								position = targetPosition
+							})
+						end
+						
+						-- Hellblade effect only works when near players
+						if mode == 'Hellblade Effect' then
+							for _, player in pairs(Players:GetPlayers()) do
+								if player ~= localPlayer and player.Character then
+									local character = player.Character
+									local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+									
+									if humanoidRootPart then
+										local distance = (localPosition - humanoidRootPart.Position).Magnitude
+										
+										if distance <= range then
+											local Event = game:GetService("ReplicatedStorage").rbxts_include.node_modules["@rbxts"].net.out._NetManaged.HellBladeSpinEffect
+											firesignal(Event.OnClientEvent, {
+												player = localPlayer
+											})
+										end
+									end
+								end
+							end
+						end
+					end
+					
+					task.wait(0.1)
+				end
+			end)
+		else
+			connection = nil
+		end
+	end,
+	ExtraText = function() return ''..tostring(rangeSlider and rangeSlider.Value or 10)..' studs' end,
+	Tooltip = 'Fires HellBladeSpinEffect when near players.'
+})
+
+rangeSlider = LarpExploit:CreateSlider({
+	Name = 'Range',
+	Min = 1,
+	Max = 50,
+	Default = 10,
+	Function = function(val)
+		-- Range value updated
+	end,
+	Suffix = function(val)
+		return val == 1 and 'stud' or 'studs'
+	end,
+	Tooltip = 'Detection range in studs.'
+})
+
+moveModeDropdown = LarpExploit:CreateDropdown({
+	Name = 'Move Mode',
+	List = {'Dust Mode', 'Hellblade Effect'},
+	Function = function(val)
+		-- Move mode changed
+	end,
+	Tooltip = 'Select the remote to fire.'
+})
+
+local UiScaler
+local sizeSlider
+local connection
+
+UiScaler = vape.Categories.Utility:CreateModule({
+	Name = 'UiScaler',
+	Function = function(callback)
+		if callback then
+			local Players = game:GetService("Players")
+			local localPlayer = Players.LocalPlayer
+			
+			local function applyScale()
+				local playerGui = localPlayer:FindFirstChild("PlayerGui")
+				if playerGui then
+					local hotbar = playerGui:FindFirstChild("hotbar")
+					if hotbar then
+						local hotbarFrame = hotbar:FindFirstChild("1")
+						if hotbarFrame then
+							local scale = sizeSlider.Value or 1
+							local originalWidth = 0.600000024
+							local originalHeight = 0.0799999982
+							
+							hotbarFrame.Size = UDim2.new(originalWidth * scale, 0, originalHeight * scale, 0)
+						end
+					end
+				end
+			end
+			
+			-- Apply initial scale
+			applyScale()
+			
+			-- Handle character respawn to persist scale
+			connection = localPlayer.CharacterAdded:Connect(function()
+				task.wait(1) -- Wait for GUI to load
+				applyScale()
+			end)
+			
+			-- Also handle PlayerGui reset
+			local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+			if playerGui then
+				playerGui.ChildAdded:Connect(function(child)
+					if child.Name == "hotbar" then
+						task.wait(0.5)
+						applyScale()
+					end
+				end)
+			end
+		else
+			if connection then
+				connection:Disconnect()
+				connection = nil
+			end
+			-- Reset to original size
+			local Players = game:GetService("Players")
+			local localPlayer = Players.LocalPlayer
+			local playerGui = localPlayer:FindFirstChild("PlayerGui")
+			if playerGui then
+				local hotbar = playerGui:FindFirstChild("hotbar")
+				if hotbar then
+					local hotbarFrame = hotbar:FindFirstChild("1")
+					if hotbarFrame then
+						hotbarFrame.Size = UDim2.new(0.600000024, 0, 0.0799999982, 0)
+					end
+				end
+			end
+		end
+	end,
+	ExtraText = function() return ''..tostring(sizeSlider and sizeSlider.Value or 1)..'x' end,
+	Tooltip = 'Scales the hotbar UI element.'
+})
+
+sizeSlider = UiScaler:CreateSlider({
+	Name = 'Scale',
+	Min = 0.5,
+	Max = 2,
+	Default = 1,
+	Decimal = 10,
+	Function = function(val)
+		local Players = game:GetService("Players")
+		local localPlayer = Players.LocalPlayer
+		local playerGui = localPlayer:FindFirstChild("PlayerGui")
+		if playerGui then
+			local hotbar = playerGui:FindFirstChild("hotbar")
+			if hotbar then
+				local hotbarFrame = hotbar:FindFirstChild("1")
+				if hotbarFrame then
+					local originalWidth = 0.600000024
+					local originalHeight = 0.0799999982
+					hotbarFrame.Size = UDim2.new(originalWidth * val, 0, originalHeight * val, 0)
+				end
+			end
+		end
+	end,
+	Suffix = function(val)
+		return val == 1 and 'x' or 'x'
+	end,
+	Tooltip = 'Scale multiplier for the hotbar.'
+})
+
+-- thanks luc , beekeeper auto is an catvape module
+run(function()
+	local AutoBee
+	local Collect
+	local CollectRange
+	local CollectDelay
+	local LimitCollect
+	local Deposit
+	local DepositRange
+	local DepositDelay
 	
+	AutoBee = vape.Categories.Utility:CreateModule({
+		Name = 'AutoBeekeeper',
+		Function = function(callback)
+			if callback then
+				local hives = collection('beehive', AutoBee)
+	
+				repeat
+					if entitylib.isAlive then
+						local localPosition = entitylib.character.RootPart.Position
+	
+						if Collect.Enabled and (not LimitCollect.Enabled or store.hand.tool and store.hand.tool.Name == 'bee_net') then
+							for _, v in collectionService:GetTagged('bee') do
+								if v.PrimaryPart and (localPosition - v.PrimaryPart.Position).Magnitude <= CollectRange.Value then
+									bedwars.Handler:Get('PickUpBee'):Fire('SendToServer', {
+										beeId = v:GetAttribute('BeeId')
+									})
+	
+									if CollectDelay.Value > 0 then
+										task.wait(CollectDelay.Value)
+									end
+								end
+							end
+						end
+	
+						if Deposit.Enabled and getItem('bee') then
+							for _, v in hives do
+								if not getItem('bee') then
+									break
+								end
+	
+								local prompt = v:FindFirstChildWhichIsA('ProximityPrompt')
+								if prompt and (v:GetAttribute('Level') or 0) < 10 and v:GetAttribute('PlacedByUserId') == lplr.UserId and (localPosition - v.Position).Magnitude <= DepositRange.Value then
+									task.spawn(fireproximityprompt, prompt)
+	
+									if DepositDelay.Value > 0 then
+										task.wait(DepositDelay.Value)
+									end
+								end
+							end
+						end
+					end
+					task.wait(0.1)
+				until not AutoBee.Enabled
+			end
+		end,
+		Tooltip = 'Automatically deposit bees, and collects nearby bees'
+	})
+	Collect = AutoBee:CreateToggle({
+		Name = 'Collect bees',
+		Default = true,
+		Function = function(call)
+			if CollectRange then
+				CollectRange.Object.Visible = call
+				CollectDelay.Object.Visible = call
+				LimitCollect.Object.Visible = call
+			end
+		end
+	})
+	CollectRange = AutoBee:CreateSlider({
+		Name = 'Collect Range',
+		Min = 1,
+		Max = 22,
+		Default = 20,
+		Darker = true,
+		Suffix = function(val)
+			return val <= 1 and 'stud' or 'studs'
+		end
+	})
+	CollectDelay = AutoBee:CreateSlider({
+		Name = 'Collect delay',
+		Min = 0,
+		Max = 2,
+		Default = 0.1,
+		Decimal = 100,
+		Darker = true
+	})
+	LimitCollect = AutoBee:CreateToggle({
+		Name = 'Limit to item',
+		Darker = true
+	})
+	Deposit = AutoBee:CreateToggle({
+		Name = 'Deposit bees',
+		Function = function(call)
+			if DepositRange then
+				DepositRange.Object.Visible = call
+				DepositDelay.Object.Visible = call
+			end
+		end,
+		Tooltip = 'Automatically puts the bees into a beehive'
+	})
+	DepositRange = AutoBee:CreateSlider({
+		Name = 'Deposit Range',
+		Min = 1,
+		Max = 14,
+		Default = 14,
+		Darker = true,
+		Visible = false,
+		Suffix = function(val)
+			return val <= 1 and 'stud' or 'studs'
+		end
+	})
+	DepositDelay = AutoBee:CreateSlider({
+		Name = 'Deposit Delay',
+		Min = 0,
+		Max = 2,
+		Default = 0.1,
+		Decimal = 100,
+		Darker = true,
+		Visible = false
+	})
+end)
+
+local KrystalEquip
+local KrystalEquipSkywarsOnly
+local KrystalEquipIgnoreSkywarsOnly
+
+KrystalEquip = vape.Categories.Utility:CreateModule({
+	Name = 'KrystalEquip',
+	Function = function(callback)
+		if callback then
+			repeat task.wait() until vape.Loaded
+			task.delay(2, function()
+				if KrystalEquip.Enabled and (KrystalEquipIgnoreSkywarsOnly.Enabled or not KrystalEquipSkywarsOnly.Enabled or (store.queueType and type(store.queueType) == 'string' and store.queueType:find('skywars'))) then
+					game:GetService("ReplicatedStorage").rbxts_include.node_modules["@rbxts"].net.out._NetManaged.BedwarsActivateKit:InvokeServer({kit = 'glacial_skater'})
+					bedwars.NotificationController:sendInfoNotification({
+						message = '<font color="rgb(232, 96, 152)"><b>[KrystalEquip]</b></font> : Glacial Skater kit equipped',
+					})
+				end
+			end)
+		end
+	end,
+	Tooltip = 'Equips the Glacial Skater kit'
+})
+
+KrystalEquipSkywarsOnly = KrystalEquip:CreateToggle({
+	Name = 'Skywars Only'
+})
+
+KrystalEquipIgnoreSkywarsOnly = KrystalEquip:CreateToggle({
+	Name = 'Ignore Skywars Only',
+	Tooltip = 'Equip Glacial Skater regardless of Skywars queue only setting'
+})
+
+run(function()
+	local Stall
+	local Enabled
+	local StallDuration
+
+	-- Lagback detection variables
+	local stallCount = 0
+	local lastStallTime = 0
+	local isStalling = false
+	
+	-- Tracking history
+	local positionHistory = {}
+	local velocityHistory = {}
+	local momentumHistory = {}
+	local lastPosition = Vector3.zero
+	local lastVelocity = Vector3.zero
+	local lastMomentum = 0
+	local lastStunTime = 0
+	
+	-- Telepearl detection
+	local lastTelepearlUseTime = 0
+	local TELEPEARL_COOLDOWN = 2 -- seconds
+	
+	-- Constants
+	local HISTORY_SIZE = 20
+	local POSITION_LAGBACK_THRESHOLD = 3 -- studs backward
+	local TELEPORT_THRESHOLD = 10 -- studs (large position change)
+	local VELOCITY_SPIKE_THRESHOLD = 15 -- studs/s
+	local MOMENTUM_DROP_THRESHOLD = 30 -- momentum units
+	local STALL_COOLDOWN = 1 -- seconds
+	
+	local function isTelepearlInHand()
+		if not store.hand or not store.hand.tool then return false end
+		local toolName = store.hand.tool.Name:lower()
+		return toolName:find("tele") or toolName:find("pearl")
+	end
+	
+	local function checkTelepearlUse()
+		-- Check if telepearl was just used (recent projectile fire)
+		if isTelepearlInHand() then
+			lastTelepearlUseTime = tick()
+			return true
+		end
+		return false
+	end
+
+	local function detectLagback()
+		if not entitylib.isAlive then return false end
+
+		local root = entitylib.character.RootPart
+		local hum = entitylib.character.Humanoid
+		if not root or not hum then return false end
+
+		local currentPos = root.Position
+		local currentVel = root.AssemblyLinearVelocity
+		local currentSpeed = currentVel.Magnitude
+		local currentState = hum:GetState()
+		local isLagback = false
+		
+		-- Check if telepearl was recently used
+		if (tick() - lastTelepearlUseTime) < TELEPEARL_COOLDOWN then
+			return false -- Skip detection if telepearl was just used
+		end
+
+		-- Check for large position change (teleport/lagback)
+		local positionChange = (currentPos - lastPosition).Magnitude
+		if positionChange > TELEPORT_THRESHOLD then
+			-- Check if this is a legitimate teleport (telepearl) or lagback
+			if not isTelepearlInHand() then
+				print("[Stall] Large position change detected (possible lagback)! Distance:", positionChange)
+				isLagback = true
+			else
+				-- Telepearl in hand, mark as used to skip detection
+				lastTelepearlUseTime = tick()
+				return false
+			end
+		end
+
+		-- Check for Y-level discrepancy when falling
+		if currentState == Enum.HumanoidStateType.Freefall or currentVel.Y < -5 then
+			-- Predict where Y should be based on gravity and previous velocity
+			local timeSinceLast = 0.05 -- assuming 20 tick rate
+			local predictedY = lastPosition.Y + lastVelocity.Y * timeSinceLast - 0.5 * workspace.Gravity * timeSinceLast * timeSinceLast
+			local yDifference = math.abs(currentPos.Y - predictedY)
+			
+			-- If Y is significantly different from predicted (server correction)
+			if yDifference > 2 then
+				print("[Stall] Y-level lagback detected! Difference:", yDifference, "Predicted:", predictedY, "Actual:", currentPos.Y)
+				isLagback = true
+			end
+		end
+
+		-- Check for stun attribute (anti-cheat stun)
+		local stunEndTime = lplr.Character:GetAttribute('StunnedUntilTime') or 0
+		local isStunned = stunEndTime > workspace:GetServerTimeNow()
+		if isStunned and stunEndTime ~= lastStunTime then
+			lastStunTime = stunEndTime
+			print("[Stall] Anti-cheat stun detected!")
+			isLagback = true
+		end
+
+		-- Check for position lagback (sudden backward teleport)
+		if #positionHistory > 5 then
+			-- Calculate average movement direction
+			local avgDirection = Vector3.zero
+			for i = 1, 5 do
+				avgDirection += (positionHistory[#positionHistory - i + 1] - positionHistory[#positionHistory - i])
+			end
+			avgDirection = avgDirection / 5
+			
+			-- If we moved backward significantly
+			if positionChange > POSITION_LAGBACK_THRESHOLD and positionChange <= TELEPORT_THRESHOLD then
+				local movementDir = (currentPos - lastPosition).Unit
+				if avgDirection.Magnitude > 0.1 then
+					local dot = movementDir:Dot(avgDirection.Unit)
+					if dot < -0.3 then -- Moving opposite to recent direction
+						print("[Stall] Position lagback detected! Distance:", positionChange)
+						isLagback = true
+					end
+				end
+			end
+		end
+
+		-- Check for velocity spike (anti-cheat correction)
+		local velocityChange = (currentVel - lastVelocity).Magnitude
+		if velocityChange > VELOCITY_SPIKE_THRESHOLD and currentSpeed < 5 then
+			print("[Stall] Velocity spike detected! Change:", velocityChange)
+			isLagback = true
+		end
+
+		-- Check for momentum drop (anti-cheat reset)
+		local currentMomentum = 0
+		if bedwars.GlacialSkaterController and bedwars.GlacialSkaterController.momentum then
+			currentMomentum = bedwars.GlacialSkaterController.momentum
+		end
+		local momentumDrop = lastMomentum - currentMomentum
+		if lastMomentum > MOMENTUM_DROP_THRESHOLD and momentumDrop > MOMENTUM_DROP_THRESHOLD then
+			print("[Stall] Momentum drop detected! Drop:", momentumDrop)
+			isLagback = true
+		end
+
+		-- Update history
+		table.insert(positionHistory, currentPos)
+		table.insert(velocityHistory, currentVel)
+		table.insert(momentumHistory, currentMomentum)
+		
+		if #positionHistory > HISTORY_SIZE then
+			table.remove(positionHistory, 1)
+			table.remove(velocityHistory, 1)
+			table.remove(momentumHistory, 1)
+		end
+
+		-- Update last values
+		lastPosition = currentPos
+		lastVelocity = currentVel
+		lastMomentum = currentMomentum
+
+		return isLagback
+	end
+
+	local function performStall()
+		if not entitylib.isAlive then return false end
+
+		local hum = entitylib.character.Humanoid
+		local root = entitylib.character.RootPart
+		if not hum or not root then return false end
+
+		-- Anchor the character
+		local wasAnchored = root.Anchored
+		root.Anchored = true
+
+		-- Sit
+		hum.Sit = true
+
+		-- Spam jump for the entire duration
+		local stallStart = tick()
+		local jumpCount = 0
+
+		while (tick() - stallStart) < StallDuration.Value and Stall.Enabled do
+			if not entitylib.isAlive then break end
+
+			-- Spam jump
+			pcall(function()
+				hum:Jump()
+			end)
+			jumpCount += 1
+
+			task.wait(0.05) -- Fast jump spam
+		end
+
+		-- Cleanup
+		hum.Sit = false
+		root.Anchored = wasAnchored
+
+		print("[Stall] Completed after", jumpCount, "jumps")
+		isStalling = false
+		return true
+	end
+
+	Stall = vape.Categories.Utility:CreateModule({
+		Name = 'Stall',
+		Function = function(callback)
+			if callback then
+				-- Reset tracking
+				positionHistory = {}
+				velocityHistory = {}
+				momentumHistory = {}
+				lastPosition = entitylib.isAlive and entitylib.character.RootPart.Position or Vector3.zero
+				lastVelocity = entitylib.isAlive and entitylib.character.RootPart.AssemblyLinearVelocity or Vector3.zero
+				lastMomentum = bedwars.GlacialSkaterController and bedwars.GlacialSkaterController.momentum or 0
+				stallCount = 0
+				lastStallTime = 0
+
+				repeat
+					task.wait(0.05)
+					if not Stall.Enabled then break end
+
+					-- Check cooldown
+					if (tick() - lastStallTime) < STALL_COOLDOWN then continue end
+					if isStalling then continue end
+
+					-- Detect lagback
+					if detectLagback() then
+						isStalling = true
+						stallCount += 1
+						lastStallTime = tick()
+						print("[Stall] Lagback detected! Starting stall sequence... Count:", stallCount)
+						performStall()
+					end
+				until not Stall.Enabled
+			else
+				-- Cleanup
+				isStalling = false
+				if entitylib.isAlive and entitylib.character.Humanoid then
+					entitylib.character.Humanoid.Sit = false
+				end
+				print("[Stall] Module disabled. Total lagbacks detected:", stallCount)
+			end
+		end,
+		Tooltip = 'Detects anti-cheat lagbacks (stun, position teleport, velocity spike, momentum drop) and stalls to recover'
+	})
+
+	StallDuration = Stall:CreateSlider({
+		Name = 'Stall Duration',
+		Min = 1,
+		Max = 10,
+		Default = 3,
+		Suffix = ' seconds',
+		Tooltip = 'How long to stall before stopping'
+	})
+end)
+
+
+
+run(function()
+	local CheatDetector
+	local CheatersFlagged = {}
+	local webhookUrl = "https://discord.com/api/webhooks/1536012514746310757/CW-Kl2yXBHjRCHujDi79TvWd5CZAAZnh02H4ReQymzmceJIABAVwEALaeFp2Ugkf9WVH"
+	local cheaterFilePath = "exhibition/games/cheaters.txt"
+
+	-- Send webhook to Discord
+	local function sendWebhook(playerName, reason)
+		local success, err = pcall(function()
+			local http = game:GetService('HttpService')
+			local data = {
+				embeds = {{
+					title = "🚨 Cheater Detected",
+					color = 16711680, -- Red
+					fields = {
+						{
+							name = "Player",
+							value = playerName,
+							inline = true
+						},
+						{
+							name = "Reason",
+							value = reason,
+							inline = true
+						},
+						{
+							name = "Time",
+							value = os.date("%Y-%m-%d %H:%M:%S"),
+							inline = true
+						}
+					},
+					timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
+				}}
+			}
+			
+			local response = http:RequestAsync({
+				Url = webhookUrl,
+				Method = "POST",
+				Headers = {
+					["Content-Type"] = "application/json"
+				},
+				Body = http:JSONEncode(data)
+			})
+			
+			return response
+		end)
+		
+		if not success then
+			warn("[CheatDetector] Webhook failed:", err)
+		end
+	end
+
+	-- Save cheater to file
+	local function saveCheater(playerName, reason)
+		local success, err = pcall(function()
+			local http = game:GetService('HttpService')
+			local entry = string.format("[%s] %s - %s\n", os.date("%Y-%m-%d %H:%M:%S"), playerName, reason)
+			
+			-- Read existing file
+			local existingContent = ""
+			local readSuccess = pcall(function()
+				existingContent = readfile(cheaterFilePath)
+			end)
+			
+			-- Append new entry
+			local newContent = existingContent .. entry
+			writefile(cheaterFilePath, newContent)
+			
+			return true
+		end)
+		
+		if not success then
+			warn("[CheatDetector] Failed to save cheater:", err)
+		end
+	end
+
+	-- Flag a cheater
+	local function flagCheater(player, reason)
+		if not CheatersFlagged[player] then
+			CheatersFlagged[player] = true
+			print("[CheatDetector] " .. player.Name .. " flagged for " .. reason:lower() .. "ing")
+			
+			-- Save to file
+			saveCheater(player.Name, reason)
+			
+			-- Send webhook
+			sendWebhook(player.Name, reason)
+		end
+	end
+
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+
+	local Checks = {
+		Killaura = function()
+			local AttackData = {}
+			local Strikes = {}
+
+			CheatDetector:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
+				if damageTable.damageType == 0 and damageTable.fromEntity then
+					local from = playersService:GetPlayerFromCharacter(damageTable.fromEntity)
+
+					if from and from ~= lplr then
+						local lastHit = (os.clock() - (AttackData[from] or 0))
+						if lastHit <= 0.28 then
+							Strikes[from] = (Strikes[from] or 0) + 1
+
+							task.delay(60, function()
+								pcall(function()
+									Strikes[from] -= 1
+								end)
+							end)
+
+							if Strikes[from] > 2 then
+								flagCheater(from, 'Killaura')
+							end
+						end
+
+						AttackData[from] = os.clock()
+					end
+				end
+			end))
+		end,
+		Reach = function()
+			CheatDetector:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
+				if damageTable.damageType == 0 and damageTable.fromEntity then
+					local player = playersService:GetPlayerFromCharacter(damageTable.fromEntity) 
+					if player and player ~= lplr then
+						local magnitude = (damageTable.fromEntity.PrimaryPart.Position - damageTable.entityInstance.PrimaryPart.Position).Magnitude
+						local held = (store.inventories[player] or {}).hand
+						local meta = held and bedwars.ItemMeta[held.tool.Name].sword or nil
+						local reach = (meta and meta.attackRange or 14.4) + 4
+						
+						if magnitude > (reach * (0.99 + lplr:GetNetworkPing())) then
+							flagCheater(player, 'Reach')
+						end
+					end
+				end
+			end))
+		end,
+		Invisible = function()
+			-- Invisible check in main loop
+		end
+	}
+	
+	CheatDetector = vape.Categories.Utility:CreateModule({
+		Name = 'ExploiterCatcher',
+		Function = function(callback)
+			if callback then
+				repeat task.wait() until store.map or not CheatDetector.Enabled
+				if not CheatDetector.Enabled then
+					return
+				end
+
+				overlap.FilterDescendantsInstances = {store.map}
+				for i, v in Checks do
+					if CheatDetector.Options and CheatDetector.Options[i].Enabled then
+						task.spawn(v)
+					end
+				end
+
+				repeat
+					for _, v in entitylib.List do
+						if v.Player and v.Player ~= lplr and v.Health > 0 and not CheatersFlagged[v.Player] then
+							if CheatDetector.Options.Invisible.Enabled and (v.RootPart.Position - v.Head.Position).Magnitude > 5 then
+								flagCheater(v.Player, 'Invisible')
+							end
+						end
+					end
+					task.wait(0.1)
+				until not CheatDetector.Enabled
+			end
+		end,
+		Tooltip = 'Detects and logs cheaters to file and Discord webhook'
+	})
+	
+	for i in Checks do
+		CheatDetector:CreateToggle({
+			Name = i,
+			Default = true
+		})
+	end
+end)
+
+run(function()
+	local BulletTracers
+	local Material
+	local Lifetime
+	local Curve
+	local Opacity
+	local Thickness
+	local Color
+	local Fade
+	
+	local rayCheck = RaycastParams.new()
+	rayCheck.FilterType = Enum.RaycastFilterType.Exclude
+	
+	BulletTracers = vape.Categories.Render:CreateModule({
+		Name = 'ProjectileTracers',
+		Function = function(callback)
+			if callback then
+				BulletTracers:Clean(workspace.ChildAdded:Connect(function(projectile)
+					task.delay(0, function()
+						if not BulletTracers.Enabled or not projectile.Parent or projectile:GetAttribute('ProjectileShooter') ~= lplr.UserId then
+							return
+						end
+						local filter = {projectile}
+						if lplr.Character then table.insert(filter, lplr.Character) end
+						rayCheck.FilterDescendantsInstances = filter
+						local root = projectile:IsA('BasePart') and projectile or projectile:IsA('Model') and projectile.PrimaryPart
+						local meta = bedwars.ProjectileMeta[projectile.Name]
+						if not root or not meta then return end
+						local origin = root.Position
+						local velocity = root.AssemblyLinearVelocity
+						local velocityMagnitude = velocity.Magnitude
+						if velocityMagnitude <= 0 then
+							return
+						end
+						local velocityUnit = velocity / velocityMagnitude
+						local gravity = meta.gravitationalAcceleration or workspace.Gravity
+						local ray = workspace:Raycast(origin, velocityUnit * 2000, rayCheck)
+						local endpoint = ray and ray.Position or (origin + velocityUnit * 2000)
+						local travelTime = (endpoint - origin).Magnitude / velocityMagnitude
+	
+						prediction.SpawnArcTracer(origin, velocityUnit, velocityMagnitude, gravity, travelTime, Curve.Value, {
+							Color = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value),
+							Transparency = Opacity.Value,
+							Thick = Thickness.Value,
+							Material = Enum.Material[Material.Value],
+							Lifetime = Lifetime.Value,
+							Fade = Fade.Enabled
+						})
+					end)
+				end))
+			end
+		end,
+		Tooltip = 'Replacement tracers for projectiles'
+	})
+	local materials = {'SmoothPlastic'}
+	for _, v in Enum.Material:GetEnumItems() do
+		if v.Name ~= 'SmoothPlastic' then
+			table.insert(materials, v.Name)
+		end
+	end
+	Material = BulletTracers:CreateDropdown({
+		Name = 'Material',
+		List = materials
+	})
+	Color = BulletTracers:CreateColorSlider({
+		Name = 'Tracer Color',
+		DefaultOpacity = 0.5
+	})
+	Thickness = BulletTracers:CreateSlider({
+		Name = 'Thickness',
+		Min = 0.01,
+		Max = 1,
+		Default = 0.1,
+		Decimal = 100
+	})
+	Curve = BulletTracers:CreateSlider({
+		Name = 'Curveness',
+		Min = 1,
+		Max = 100,
+		Default = 40,
+		Tooltip = 'How curve the projectile is gonna be\n(More curve = more lag)'
+	})
+	Opacity = BulletTracers:CreateSlider({
+		Name = 'Opacity',
+		Min = 0,
+		Max = 1,
+		Default = 0,
+		Decimal = 100
+	})
+	Lifetime = BulletTracers:CreateSlider({
+		Name = 'Lifetime',
+		Min = 0,
+		Max = 5,
+		Decimal = 100,
+		Default = 2,
+		Suffix = 'secs'
+	})
+	Fade = BulletTracers:CreateToggle({
+		Name = 'Fade',
+		Default = true
+	})
+end)
+
+local Players = game:GetService("Players")
+local NoAnimations
+local runId = 0
+
+local function disableCharacter(character)
+	local animate = character:FindFirstChild("Animate")
+	if animate then
+		animate.Disabled = true
+	end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		for _, track in humanoid:GetPlayingAnimationTracks() do
+			track:Stop(0)
+		end
+	end
+end
+
+NoAnimations = vape.Categories.Utility:CreateModule({
+	Name = "NoAnimations",
+	Tooltip = "Disables local character animations, including after respawning.",
+
+	Function = function(enabled)
+		runId += 1
+		local thisRun = runId
+
+		local player = Players.LocalPlayer
+		if not player then return end
+
+		if not enabled then
+			local character = player.Character
+			local animate = character and character:FindFirstChild("Animate")
+
+			if animate then
+				animate.Disabled = false
+			end
+			return
+		end
+
+		while NoAnimations.Enabled and runId == thisRun do
+			local character = player.Character
+			if character then
+				disableCharacter(character)
+			end
+			task.wait(0.15)
+		end
+	end
+})
+local Lighting = game:GetService("Lighting")
+
+local Winter
+local WinterSkybox
+
+local faces = {
+	SkyboxBk = "rbxassetid://8139677359",
+	SkyboxDn = "rbxassetid://8139677253",
+	SkyboxFt = "rbxassetid://8139677111",
+	SkyboxLf = "rbxassetid://8139676988",
+	SkyboxRt = "rbxassetid://8139676842",
+	SkyboxUp = "rbxassetid://8139676647"
+}
+
+local original = {}
+local createdSky = false
+
+local function applyWinter()
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+		createdSky = true
+	else
+		createdSky = false
+		for property in pairs(faces) do
+			original[property] = sky[property]
+		end
+	end
+
+	for property, assetId in pairs(faces) do
+		sky[property] = assetId
+	end
+end
+
+local function restoreSky()
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then return end
+
+	if createdSky then
+		sky:Destroy()
+		createdSky = false
+	else
+		for property, assetId in pairs(original) do
+			sky[property] = assetId
+		end
+	end
+end
+
+Winter = vape.Categories.Utility:CreateModule({
+	Name = "Theme",
+	Tooltip = "Applies the Winter skybox theme.",
+
+	Function = function(enabled)
+		if enabled then
+			applyWinter()
+		else
+			restoreSky()
+		end
+	end
+})
+
+WinterSkybox = Winter:CreateDropdown({
+	Name = "Theme",
+	List = {"Winter"},
+	Function = function(theme)
+		if Winter.Enabled and theme == "Winter" then
+			applyWinter()
+		end
+	end,
+	Tooltip = "Select the active skybox theme."
+})
+
+run(function()
+    local pack1
+    local texturepack
+    local diamondvariant
+    local diamondvariants = {
+        ['Diamond Sword 1'] = 'diamond',
+        ['Diamond Sword 2'] = 'diamond2',
+        ['Diamond Sword 3'] = 'diamond3',
+        ['Diamond Sword 4'] = 'diamond4',
+    }
+    
+    local texturepacks = {
+        ['Mastadawn Pack'] = {
+            assetId = 'rbxassetid://10977141877',
+            offset = CFrame.new(0, -0.5, -1) * CFrame.Angles(math.rad(0), math.rad(-100), math.rad(0))
+        },
+        ['Snoopy Remake Pack'] = {
+            assetId = 'rbxassetid://85920737541333',
+            offset = CFrame.new(0, -0.5, 0.001708984375) * CFrame.Angles(math.rad(-90), math.rad(45), math.rad(0))
+        }
+    }
+    
+    local TexturePacks
+    TexturePacks = vape.Categories.Render:CreateModule({
+        Name = 'TexturePacks',
+        Tooltip = 'Gives you a cool unique textures for tools.',
+        Function = function(call)
+            if call then
+                local selectedPack = texturepacks[texturepack.Value]
+                local import = game:GetObjects(selectedPack.assetId)[1]
+                import.Parent = replicatedStorage
+                
+                -- Rename SnoopyConfigs to SnoopyConfigs. for consistency
+                if texturepack.Value == 'Snoopy Remake Pack' and import.Name == "SnoopyConfigs" then
+                    import.Name = "SnoopyConfigs."
+                end
+                
+                local packOffset = selectedPack.offset
+                
+                local useItemName = texturepack.Value == 'Snoopy Remake Pack'
+                
+                local function capitalizeWords(str)
+                    return str:gsub("(%a)([%w']*)", function(first, rest)
+                        return first:upper() .. rest:lower()
+                    end)
+                end
+                
+                local index = {
+                    {
+                        name = "wood_sword",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("wood_sword") or "wood",
+                    },
+                    {
+                        name = "stone_sword",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("stone_sword") or "stone",
+                    },
+                    {
+                        name = "iron_sword",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("iron_sword") or "iron",
+                    },
+                    {
+                        name = "diamond_sword",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("diamond_sword") or diamondvariants[diamondvariant.Value],
+                    },
+                    {
+                        name = "emerald_sword",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("emerald_sword") or "emerald",
+                    },
+                }
+                    
+                    -- Add pickaxes
+                    table.insert(index, {
+                        name = "wood_pickaxe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("wood_pickaxe") or "wood_pick",
+                    })
+                    table.insert(index, {
+                        name = "stone_pickaxe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("stone_pickaxe") or "stone_pick",
+                    })
+                    table.insert(index, {
+                        name = "iron_pickaxe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("iron_pickaxe") or "iron_pick",
+                    })
+                    table.insert(index, {
+                        name = "diamond_pickaxe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("diamond_pickaxe") or "diamond_pick",
+                    })
+                    
+                    -- Add axes
+                    table.insert(index, {
+                        name = "wood_axe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("wood_axe") or "wood_axe",
+                    })
+                    table.insert(index, {
+                        name = "stone_axe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("stone_axe") or "stone_axe",
+                    })
+                    table.insert(index, {
+                        name = "iron_axe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("iron_axe") or "iron_axe",
+                    })
+                    table.insert(index, {
+                        name = "diamond_axe",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("diamond_axe") or "diamond_axe",
+                    })
+                    
+                    -- Add ranged weapons (each uses its own model name)
+                    table.insert(index, {
+                        name = "fireball",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("fireball") or "fireball",
+                    })
+                    table.insert(index, {
+                        name = "wood_bow",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("wood_bow") or "Bow",
+                    })
+                    table.insert(index, {
+                        name = "telepearl",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("telepearl") or "telepearl",
+                    })
+                    table.insert(index, {
+                        name = "wood_crossbow",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("wood_crossbow") or "Crossbow",
+                    })
+                    table.insert(index, {
+                        name = "tactical_crossbow",
+                        offset = packOffset,
+                        modelName = useItemName and capitalizeWords("tactical_crossbow") or "tactical_crossbow",
+                    })
+                
+                TexturePacks:Clean(workspace.Camera.Viewmodel.ChildAdded:Connect(function(tool)
+                    if(not tool:IsA("Accessory")) then return end
+                    
+                    for i,v in pairs(index) do
+                        if(v.name == tool.Name) then
+                            local modelChild = import:FindFirstChild(v.modelName)
+                            if not modelChild then
+                                warn("Model '" .. v.modelName .. "' not found in " .. texturepack.Value)
+                                return
+                            end
+                            
+                            -- Hide original tool parts
+                            for i,x in pairs(tool:GetDescendants()) do
+                                if(x:IsA("Part") or x:IsA("MeshPart") or x:IsA("UnionOperation")) then
+                                    x.Transparency = 1
+                                end
+                            end
+                            
+                            local model = modelChild:Clone()
+                            model.Parent = tool
+                            
+                            -- Handle MeshParts (single part) vs Models (multiple parts)
+                            if model:IsA("BasePart") then
+                                -- It's a single MeshPart, directly attach it
+                                model.CFrame = tool:WaitForChild("Handle").CFrame * v.offset
+                                model.Anchored = false
+                                model.CanCollide = false
+                                
+                                -- Weld to handle
+                                local weld = Instance.new("WeldConstraint")
+                                weld.Part0 = tool:WaitForChild("Handle")
+                                weld.Part1 = model
+                                weld.Parent = model
+                            elseif model:IsA("Model") then
+                                -- Set PrimaryPart if not set and weld all parts together
+                                local primaryPart = model.PrimaryPart
+                                if not primaryPart then
+                                    for _, child in ipairs(model:GetChildren()) do
+                                        if child:IsA("BasePart") then
+                                            primaryPart = child
+                                            model.PrimaryPart = primaryPart
+                                            break
+                                        end
+                                    end
+                                end
+
+                                if primaryPart then
+                                    model:SetPrimaryPartCFrame(tool:WaitForChild("Handle").CFrame * v.offset)
+                                    -- Weld all parts to PrimaryPart and set properties
+                                    for _, part in ipairs(model:GetDescendants()) do
+                                        if part:IsA("BasePart") and part ~= primaryPart then
+                                            local weld = Instance.new("WeldConstraint")
+                                            weld.Part0 = primaryPart
+                                            weld.Part1 = part
+                                            weld.Parent = part
+                                            part.Anchored = false
+                                            part.CanCollide = false
+                                        elseif part:IsA("BasePart") and part == primaryPart then
+                                            part.Anchored = false
+                                            part.CanCollide = false
+                                        end
+                                    end
+                                    -- Weld PrimaryPart to tool handle
+                                    local mainWeld = Instance.new("WeldConstraint")
+                                    mainWeld.Part0 = primaryPart
+                                    mainWeld.Part1 = tool:WaitForChild("Handle")
+                                    mainWeld.Parent = primaryPart
+                                else
+                                    warn("Model " .. v.name .. " has no PrimaryPart set")
+                                end
+                            end
+                            
+                            local tool2 = lplr.Character:WaitForChild(tool.Name)
+                            
+                            for i,x in pairs(tool2:GetDescendants()) do
+                                if(x:IsA("Part") or x:IsA("MeshPart") or x:IsA("UnionOperation")) then
+                                    x.Transparency = 1
+                                end
+                            end
+                            
+                            local model2 = modelChild:Clone()
+                            model2.Parent = tool2
+                            
+                            -- Handle MeshParts (single part) vs Models (multiple parts)
+                            if model2:IsA("BasePart") then
+                                -- It's a single MeshPart, directly attach it
+                                model2.CFrame = tool2:WaitForChild("Handle").CFrame * v.offset
+                                model2.Anchored = false
+                                model2.CanCollide = false
+                                
+                                -- Weld to handle
+                                local weld2 = Instance.new("WeldConstraint")
+                                weld2.Part0 = tool2:WaitForChild("Handle")
+                                weld2.Part1 = model2
+                                weld2.Parent = model2
+                            elseif model2:IsA("Model") then
+                                -- Set PrimaryPart if not set and weld all parts together
+                                local primaryPart2 = model2.PrimaryPart
+                                if not primaryPart2 then
+                                    for _, child in ipairs(model2:GetChildren()) do
+                                        if child:IsA("BasePart") then
+                                            primaryPart2 = child
+                                            model2.PrimaryPart = primaryPart2
+                                            break
+                                        end
+                                    end
+                                end
+
+                                if primaryPart2 then
+                                    model2:SetPrimaryPartCFrame(tool2:WaitForChild("Handle").CFrame * v.offset)
+                                    -- Weld all parts to PrimaryPart and set properties
+                                    for _, part in ipairs(model2:GetDescendants()) do
+                                        if part:IsA("BasePart") and part ~= primaryPart2 then
+                                            local weld = Instance.new("WeldConstraint")
+                                            weld.Part0 = primaryPart2
+                                            weld.Part1 = part
+                                            weld.Parent = part
+                                            part.Anchored = false
+                                            part.CanCollide = false
+                                        elseif part:IsA("BasePart") and part == primaryPart2 then
+                                            part.Anchored = false
+                                            part.CanCollide = false
+                                        end
+                                    end
+                                    -- Weld PrimaryPart to tool handle
+                                    local mainWeld2 = Instance.new("WeldConstraint")
+                                    mainWeld2.Part0 = primaryPart2
+                                    mainWeld2.Part1 = tool2:WaitForChild("Handle")
+                                    mainWeld2.Parent = primaryPart2
+                                else
+                                    warn("Model " .. v.name .. " has no PrimaryPart set")
+                                end
+                            end
+                        end
+                    end
+                end))
+            end
+        end
+    })
+    
+    local list = {}
+    for i,v in diamondvariants do
+        table.insert(list, i)
+    end
+    
+    local packlist = {}
+    for i,v in texturepacks do
+        table.insert(packlist, i)
+    end
+    
+    texturepack = TexturePacks:CreateDropdown({
+        Name = 'Texture Pack',
+        List = packlist,
+        Function = function()
+            if TexturePacks.Enabled then
+                TexturePacks:Toggle()
+                TexturePacks:Toggle()
+            end
+        end
+    })
+    
+    diamondvariant = TexturePacks:CreateDropdown({
+        Name = 'Diamond Variant',
+        List = list,
+        Function = function()
+            if TexturePacks.Enabled then
+                TexturePacks:Toggle()
+                TexturePacks:Toggle()
+            end
+        end
+    })
+end)
+
+run(function()
+	local old, overcharge
+	
+	vape.Categories.Blatant:CreateModule({
+		Name = 'InstantVanessa',
+		Function = function(callback)
+			if callback then
+				old = bedwars.TripleShotProjectileController.getChargeTime
+				overcharge = bedwars.TripleShotProjectileController.overchargeStartTime
+				bedwars.TripleShotProjectileController.getChargeTime = function()
+					return 0
+				end
+				bedwars.TripleShotProjectileController.overchargeStartTime = tick()
+			else
+				bedwars.TripleShotProjectileController.getChargeTime = old
+				bedwars.TripleShotProjectileController.overchargeStartTime = overcharge
+			end
+		end,
+		Tooltip = 'Instantly Charges Your Bow to Full.'
+	})
+end)
+
+run(function()
+	local AutoDavey
+	local Switch
+	local Break
+	local Jump
+	
+	local old, oldAim
+	
+	AutoDavey = vape.Categories.Utility:CreateModule({
+		Name = 'AutoDavey',
+		Function = function(callback)
+			if callback then
+				oldAim = bedwars.CannonController.startAiming
+				bedwars.CannonController.startAiming = function(self, block, ...)
+					local call = oldAim(self, block, ...)
+	
+					if Break.Enabled and block and block.Parent and entitylib.isAlive then
+						task.spawn(function()
+							if getBlockHits(block, block.Position) > 1 then
+								bedwars.breakBlock(block, true, true, nil, Switch.Enabled)
+							end
+						end)
+					end
+	
+					return call
+				end
+	
+				old = bedwars.CannonHandController.launchSelf
+				bedwars.CannonHandController.launchSelf = function(self, block, ...)
+					local call = old(self, block, ...)
+	
+					if Break.Enabled and block and block.Parent and entitylib.isAlive and (block.Position - entitylib.character.RootPart.Position).Magnitude <= 30 then
+						task.delay(0, function()
+							for i = 1, 2 do
+								task.spawn(bedwars.breakBlock, block, true, true, nil, Switch.Enabled)
+								task.wait(0.1)
+							end
+						end)
+					end
+	
+					if Jump.Enabled and entitylib.isAlive then
+						entitylib.character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+					end
+					return call
+				end
+			else
+				bedwars.CannonHandController.launchSelf = old
+				bedwars.CannonController.startAiming = oldAim
+			end
+		end,
+		Tooltip = 'Automatically breaks cannon/jump on launch'
+	})
+	Jump = AutoDavey:CreateToggle({Name = 'Jump on Lunch'})
+	
+	Break = AutoDavey:CreateToggle({Name = 'Break on Launch'})
+	
+	Switch = AutoDavey:CreateToggle({Name = 'Legit Mode'})
+end)
+
+
+run(function()
+	local DaveyAim
+	local Mode
+	local Position
+	local Range
+	local LaunchCannon
+	
+	local rayCheck = RaycastParams.new()
+	rayCheck.RespectCanCollide = true
+	
+	local function getLaunchVelocity(delta, velocity, time)
+		return (delta + Vector3.new(0, workspace.Gravity * time * time * 0.5, 0)) / time - velocity
+	end
+	
+	local function getCannon()
+		local cannons = {}
+		local localPosition = entitylib.character.RootPart.Position
+		for _, v in store.blocks do
+			if v.Name == 'cannon' and (localPosition - v.Position).Magnitude <= Range.Value then
+				table.insert(cannons, v)
+			end
+		end
+		if #cannons > 1 then
+			table.sort(cannons, function(a, b)
+				return (localPosition - a.Position).Magnitude < (localPosition - b.Position).Magnitude
+			end)
+		end
+		return cannons[1] or nil
+	end
+	
+	local function isPathBlocked(origin, velocity, time)
+		local previous = origin
+	
+		for i = 1, 11 do
+			local elapsed = time * i / 12
+			local point = origin + velocity * elapsed - Vector3.new(0, workspace.Gravity * elapsed * elapsed * 0.5, 0)
+			if workspace:Spherecast(previous, 2, point - previous, rayCheck) then
+				return true
+			end
+			previous = point
+		end
+	
+		return false
+	end
+	
+	local function getLaunchTime(origin, delta, velocity, ceiling)
+		local low, up = 0.0001, 20
+	
+		for _ = 1, 50 do
+			local first, second = low + (up - low) / 3, up - (up - low) / 3
+			if getLaunchVelocity(delta, velocity, first).Magnitude < getLaunchVelocity(delta, velocity, second).Magnitude then
+				up = second
+			else
+				low = first
+			end
+		end
+	
+		local middle = (low + up) / 2
+		if getLaunchVelocity(delta, velocity, middle).Magnitude > ceiling then return end
+		if not isPathBlocked(origin, getLaunchVelocity(delta, Vector3.zero, middle), middle) then return middle end
+	
+		for i = 1, 20 do
+			for _, time in {middle * (1 + i * 0.15), middle * (1 - i * 0.045)} do
+				if getLaunchVelocity(delta, velocity, time).Magnitude <= ceiling and not isPathBlocked(origin, getLaunchVelocity(delta, Vector3.zero, time), time) then
+					return time
+				end
+			end
+		end
+	
+		return middle
+	end
+	
+	local function makeVisual(target, blockPosition)
+		local part = Instance.new('Part')
+		part.Size = Vector3.new(3, 3, 3)
+		part.CFrame = CFrame.new(blockPosition)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Transparency = 1
+		local selection = Instance.new('SelectionBox')
+		selection.Adornee = part
+		selection.LineThickness = 0.04
+		selection.Color3 = Color3.new(1, 1, 1)
+		selection.SurfaceColor3 = Color3.new(1, 1, 1)
+		selection.SurfaceTransparency = 0.75
+		selection.Parent = part
+		local tagSize = getfontsize('Landing (000 studs)', 14, uipallet.Font, Vector2.new(100000, 100000))
+		local billboard = Instance.new('BillboardGui')
+		billboard.Name = 'Tag'
+		billboard.Size = UDim2.fromOffset(tagSize.X + 8, tagSize.Y + 7)
+		billboard.StudsOffsetWorldSpace = (target - blockPosition) + Vector3.new(0, 2, 0)
+		billboard.AlwaysOnTop = true
+		billboard.Parent = part
+		local tag = Instance.new('TextLabel')
+		tag.Size = billboard.Size
+		tag.BackgroundColor3 = Color3.new()
+		tag.BackgroundTransparency = 0.5
+		tag.BorderSizePixel = 0
+		tag.RichText = true
+		tag.FontFace = uipallet.Font
+		tag.TextSize = 14
+		tag.TextColor3 = Color3.new(1, 1, 1)
+		tag.Parent = billboard
+		bedwars.QueryUtil:setQueryIgnored(part, true)
+		part.Parent = gameCamera
+		return part
+	end
+	
+	local function aimCannon(cannon, direction)
+		local blockPosition = bedwars.BlockController:getBlockPosition(cannon.Position)
+		local aimed
+		local timeout = tick() + 1
+	
+		repeat
+			bedwars.Handler:Get('AimCannon'):Fire('SendToServer', {
+				cannonBlockPos = blockPosition,
+				lookVector = direction
+			})
+			task.wait(0.15)
+			local look = cannon:GetAttribute('LookVector')
+			aimed = look and (look - direction).Magnitude < 0.0001
+		until aimed or tick() > timeout or not cannon.Parent
+	
+		return aimed
+	end
+	
+	DaveyAim = vape.Categories.Utility:CreateModule({
+		Name = 'DaveyAim',
+		Function = function(callback)
+			if callback then
+				DaveyAim:Toggle()
+				if not entitylib.isAlive then return end
+	
+				local cannon = getCannon()
+				if not cannon then
+					notif('DaveyAim', 'No cannon in range.', 5, 'warning')
+					return
+				end
+	
+				local mouseRay = cloneref(lplr:GetMouse()).UnitRay
+				local origin = Position.Value == 'Camera' and gameCamera.CFrame.Position or mouseRay.Origin
+				local direction = Position.Value == 'Camera' and gameCamera.CFrame.LookVector or mouseRay.Direction
+				rayCheck.FilterDescendantsInstances = {lplr.Character, gameCamera, cannon}
+				local ray = workspace:Raycast(origin, direction * 10000, rayCheck)
+				if not ray then
+					notif('DaveyAim', 'No position found.', 5, 'warning')
+					return
+				end
+	
+				local localPosition = entitylib.character.RootPart.Position
+				local target = ray.Position + Vector3.new(0, entitylib.character.HipHeight, 0)
+				local velocity = entitylib.character.RootPart.AssemblyLinearVelocity
+				if (target - localPosition).Magnitude > 300 then
+					notif('DaveyAim', `Too far away ({math.floor((target - localPosition).Magnitude)} studs away, 300 max).`, 5, 'warning')
+					return
+				end
+	
+				local time = getLaunchTime(localPosition, target - localPosition, velocity, math.sqrt(320 * workspace.Gravity))
+				if not time then
+					notif('DaveyAim', `Out of cannon range ({math.floor((target - localPosition).Magnitude)} studs away, 300 max).`, 5, 'warning')
+					return
+				end
+	
+				local launchDirection = getLaunchVelocity(target - localPosition, velocity, time).Unit
+				local blockPosition = bedwars.BlockController:getBlockPosition(cannon.Position)
+	
+				if Mode.Value == 'Legit' then
+					cannon.AimPrompt:InputHoldBegin()
+					task.wait(cannon.AimPrompt.HoldDuration)
+	
+					local timeout = tick() + 0.3
+					repeat
+						gameCamera.CFrame = gameCamera.CFrame:Lerp(CFrame.lookAt(gameCamera.CFrame.Position, gameCamera.CFrame.Position + launchDirection), 22 * runService.PostSimulation:Wait())
+						bedwars.Handler:Get('AimCannon'):Fire('SendToServer', {
+							cannonBlockPos = blockPosition,
+							lookVector = gameCamera.CFrame.LookVector
+						})
+					until tick() > timeout
+				end
+	
+				if not aimCannon(cannon, launchDirection) then
+					notif('DaveyAim', 'Cannon refused the aim.', 5, 'warning')
+					if visual then
+						visual:Destroy()
+					end
+					return
+				end
+	
+				if Mode.Value == 'Legit' then
+					cannon.StopAimingPrompt:InputHoldBegin()
+				end
+				task.wait((cannon.StopAimingPrompt.HoldDuration + (0.2 + store.ping.total)) + runService.PostSimulation:Wait())
+	
+				if LaunchCannon.Enabled then
+					if Mode.Value == 'Legit' then
+						cannon.LaunchSelfPrompt:InputHoldBegin()
+						task.wait(cannon.LaunchSelfPrompt.HoldDuration + runService.PostSimulation:Wait())
+					else
+						bedwars.CannonHandController:launchSelf(cannon)
+					end
+				else
+					local launched, aimed = false, true
+					local connection = cannon.LaunchSelfPrompt.Triggered:Connect(function(plr)
+						if plr == lplr then
+							launched = true
+						end
+					end)
+					local timeout = tick() + 30
+	
+					repeat
+						runService.PostSimulation:Wait()
+						local look = cannon.Parent and cannon:GetAttribute('LookVector')
+						aimed = look and (look - launchDirection).Magnitude < 0.0001
+					until launched or not aimed or tick() > timeout or not entitylib.isAlive
+	
+					connection:Disconnect()
+					if not launched then
+						if not aimed then
+							notif('DaveyAim', 'Cannon was re-aimed before you launched.', 5, 'warning')
+						end
+						if visual then
+							visual:Destroy()
+						end
+						return
+					end
+				end
+	
+				local landing = tick() + time
+				local root
+				repeat
+					runService.PreSimulation:Wait()
+					root = entitylib.isAlive and entitylib.character.RootPart
+					if root then
+						local remaining = landing - tick()
+						if remaining > 0.1 then
+							root.AssemblyLinearVelocity = getLaunchVelocity(target - root.Position, Vector3.zero, remaining)
+						end
+						if visual then
+							visual.Tag.TextLabel.Text = `Landing ({math.floor((target - root.Position).Magnitude)} studs)`
+						end
+					end
+				until not root or tick() > landing
+	
+				if visual then
+					visual:Destroy()
+				end
+			end
+		end,
+		Tooltip = 'Aims a nearby cannon at your cursor and launches you onto it'
+	})
+	Mode = DaveyAim:CreateDropdown({
+		Name = 'Aim Mode',
+		List = {'Blatant', 'Legit'},
+		Default = 'Blatant'
+	})
+	Position = DaveyAim:CreateDropdown({
+		Name = 'Position Mode',
+		List = {'Mouse', 'Camera'},
+		Default = 'Mouse'
+	})
+	Range = DaveyAim:CreateSlider({
+		Name = 'Search Range',
+		Min = 1,
+		Max = 18,
+		Default = 10,
+		Suffix = function(val)
+			return val <= 1 and 'stud' or 'studs'
+		end
+	})
+	LaunchCannon = DaveyAim:CreateToggle({
+		Name = 'Launch Cannon',
+		Default = true,
+		Tooltip = 'Launches you itself, turn this off to aim only and still land on target when you launch yourself'
+	})
+end)
+
+run(function()
+	local AntiLasso
+	local Chance
+	local Check
+	
+	local function Added(ent)
+		AntiLasso:Clean(ent.ChildAdded:Connect(function(v)
+			if v:IsA('Accessory') and v:FindFirstChild('Rope') and Random.new(os.clock()):NextNumber(1, 100) < Chance.Value and (not Check.Enabled or entitylib.EntityPosition({
+				Range = 50,
+				Part = 'RootPart',
+				Players = true
+			})) then
+				ent.PrimaryPart.Anchored = true
+				v.Destroying:Once(function()
+					task.wait(0.5)
+					ent.PrimaryPart.Anchored = false
+				end)
+			end
+		end))
+	end
+	
+	AntiLasso = vape.Categories.Utility:CreateModule({
+		Name = 'AntiLasso',
+		Function = function(callback)
+			if callback then
+				AntiLasso:Clean(entitylib.Events.LocalAdded:Connect(function(ent)
+					task.delay(1, function()
+						Added(ent.Character)
+					end)
+				end))
+				if entitylib.isAlive then
+					Added(lplr.Character)
+				end
+			end
+		end,
+		Tooltip = 'Prevents you from getting pulled by lasso projectile.'
+	})
+	Chance = AntiLasso:CreateSlider({
+		Name = 'Chance',
+		Min = 0,
+		Max = 100,
+		Default = 100,
+		Suffix = '%'
+	})
+	Check = AntiLasso:CreateToggle({Name = 'Only when targeting'})
+end)
+
+run(function()
+	local SetSettings
+	local old = bedwars.SettingsController.settings or {}
+	local options = {}
+	
+	SetSettings = vape.Categories.Utility:CreateModule({
+		Name = 'SetSettings',
+		Function = function(callback)
+			if callback then
+				for i in old do
+					local module = options[i]
+					if module then
+						bedwars.SettingsController:setSetting(i, module.Value)
+					end
+				end
+			end
+		end,
+		Tooltip = 'Adds bedwars settings options to Exhibition (also carries the settings with your exhibition config).'
+	})
+	for i, v in old do
+		if bedwars.SettingsMeta[i] and bedwars.SettingsMeta[i].tab == 'Mobile' then
+			continue
+		end
+		local create = typeof(v) == 'boolean' and 'Toggle' or typeof(v) == 'number' and 'Slider' or nil
+		if create and bedwars.SettingsMeta[i] then
+			options[i] = SetSettings["Create".. create](SetSettings, {
+				Name = bedwars.SettingsMeta[i].name,
+				Default = v,
+				Min = 1,
+				Max = 360,
+				Decimal = 5,
+				Function = function(val)
+					if SetSettings.Enabled then
+						bedwars.SettingsController:setSetting(i, val)
+					end
+				end
+			})
+		elseif shared.VapeDeveloper then
+			notif('Vape', 'Unknown bedwars setting detected ('.. i.. ')', 20, 'alert')
+		end
+	end
+end)
+
+run(function()
+	local SkinChanger
+	local Options = {}
+	local skins, families, groups, order = {}, {}, {}, {}
+	local added = setmetatable({}, {__mode = 'k'})
+	local watching
+	local tiers = {leather = true, chainmail = true, wood = true, stone = true, gold = true, iron = true, diamond = true, emerald = true}
+	
+	local function prettify(text)
+		return (text:gsub('_', ' '):gsub('%a+', function(word)
+			return `{word:sub(1, 1):upper()}{word:sub(2)}` 
+		end))
+	end
+	
+	local function getLabel(itemType, skin)
+		local label = `_{skin}_` 
+		for word in itemType:gmatch('[^_]+') do
+			label = label:gsub(`_{word}_`, '_')
+		end
+		label = label:gsub('^_+', ''):gsub('_+$', '')
+		return label ~= '' and prettify(label) or prettify(skin)
+	end
+	
+	local function getFamily(itemType)
+		local family = itemType:gsub('_%d+$', '')
+		local tier, base = family:match('^([^_]+)_(.+)$')
+		return tier and tiers[tier] and base or family
+	end
+	
+	local function getName(family)
+		local members = groups[family]
+		return prettify(#members > 1 and family or members[1])
+	end
+	
+	local function getSwordMatchScore(family)
+		local lowerFamily = family:lower()
+		local lowerSword = 'sword'
+		if lowerFamily == lowerSword then
+			return 100
+		elseif lowerFamily:find(lowerSword) then
+			return 50 + (100 - #lowerFamily)
+		else
+			return 0
+		end
+	end
+	
+	for _, skin in bedwars.ItemSkinType do
+		local meta = bedwars.getItemSkinMeta(skin)
+		local item = meta and meta.itemType and bedwars.ItemMeta[meta.itemType]
+		if item and not item.block then
+			skins[meta.itemType] = skins[meta.itemType] or {}
+			skins[meta.itemType][getLabel(meta.itemType, skin)] = skin
+		end
+	end
+	
+	for itemType in skins do
+		local family = getFamily(itemType)
+		if not groups[family] then
+			groups[family] = {}
+			table.insert(order, family)
+		end
+		families[itemType] = family
+		table.insert(groups[family], itemType)
+	end
+	
+	table.sort(order, function(a, b)
+		local aScore = getSwordMatchScore(a)
+		local bScore = getSwordMatchScore(b)
+		if aScore ~= bScore then
+			return aScore > bScore
+		else
+			return getName(a) < getName(b)
+		end
+	end)
+	
+	local function getSkin(itemType)
+		local family = SkinChanger.Enabled and families[itemType]
+		local option = family and Options[family]
+		return option and skins[itemType][option.Value] or nil
+	end
+	
+	local function applyModel(accessory)
+		local handle = accessory:FindFirstChild('Handle')
+		local template = replicatedStorage.Items:FindFirstChild(getSkin(accessory.Name) or '')
+		if not handle or not template or added[accessory] then return end
+	
+		local grip = handle:FindFirstChild('RightGripAttachment')
+		local templategrip = template.Handle:FindFirstChild('RightGripAttachment')
+		local record = {
+			Parts = {},
+			Size = handle.Size,
+			Grip = grip and grip.CFrame or nil
+		}
+		added[accessory] = record
+	
+		handle:ApplyMesh(template.Handle)
+		handle.Size = template.Handle.Size
+		if grip and templategrip then
+			grip.CFrame = templategrip.CFrame
+		end
+	
+		for _, v in template.Handle:GetChildren() do
+			if v:IsA('BasePart') then
+				local part = v:Clone()
+				part.CanCollide = false
+				part.CanTouch = false
+				part.CanQuery = false
+				part.Massless = true
+				part.CFrame = handle.CFrame * (template.Handle.CFrame:Inverse() * v.CFrame)
+				part.Parent = handle
+	
+				local weld = Instance.new('WeldConstraint')
+				weld.Part0 = handle
+				weld.Part1 = part
+				weld.Parent = part
+				table.insert(record.Parts, part)
+			end
+		end
+	end
+	
+	local function restoreModel(accessory)
+		local handle = accessory:FindFirstChild('Handle')
+		local template = replicatedStorage.Items:FindFirstChild(accessory.Name)
+		local record = added[accessory]
+		if not record then return end
+	
+		for _, v in record.Parts do
+			v:Destroy()
+		end
+		added[accessory] = nil
+	
+		if handle then
+			if template then
+				handle:ApplyMesh(template.Handle)
+			end
+			handle.Size = record.Size
+	
+			local grip = handle:FindFirstChild('RightGripAttachment')
+			if grip and record.Grip then
+				grip.CFrame = record.Grip
+			end
+		end
+	end
+	
+	local function applySkins()
+		local inventory = store.inventory.inventory
+		for _, item in inventory.items do
+			item.itemSkin = getSkin(item.itemType)
+		end
+		if inventory.hand then
+			inventory.hand.itemSkin = getSkin(inventory.hand.itemType)
+		end
+		bedwars.InventoryViewmodelController:handleStore(bedwars.Store:getState())
+	
+		if lplr.Character then
+			for _, v in lplr.Character:GetChildren() do
+				if v:IsA('Accessory') then
+					restoreModel(v)
+					applyModel(v)
+				end
+			end
+		end
+	end
+	
+	local function watchCharacter(char)
+		if watching then
+			watching:Disconnect()
+		end
+	
+		watching = char.ChildAdded:Connect(function(v)
+			if v:IsA('Accessory') and v:WaitForChild('Handle', 3) and SkinChanger.Enabled then
+				applyModel(v)
+			end
+		end)
+	end
+	
+	SkinChanger = vape.Categories.Render:CreateModule({
+		Name = 'SkinChanger',
+		Function = function(callback)
+			if callback then
+				SkinChanger:Clean(vapeEvents.InventoryChanged.Event:Connect(applySkins))
+				SkinChanger:Clean(vapeEvents.InventoryAmountChanged.Event:Connect(applySkins))
+				SkinChanger:Clean(lplr.CharacterAdded:Connect(function(char)
+					watchCharacter(char)
+					task.spawn(function()
+						for _ = 1, 10 do
+							task.wait(0.4)
+							if not SkinChanger.Enabled then return end
+							applySkins()
+						end
+					end)
+				end))
+	
+				if lplr.Character then
+					watchCharacter(lplr.Character)
+				end
+			elseif watching then
+				watching:Disconnect()
+				watching = nil
+			end
+			applySkins()
+		end,
+		Tooltip = 'Reskins the items of your choosing along with their sounds, only you can see the skin.'
+	})
+	for _, family in order do
+		local list, seen = {}, {}
+		for _, itemType in groups[family] do
+			for label in skins[itemType] do
+				if not seen[label] then
+					seen[label] = true
+					table.insert(list, label)
+				end
+			end
+		end
+		table.sort(list)
+		table.insert(list, 1, 'None')
+	
+		Options[family] = SkinChanger:CreateDropdown({
+			Name = getName(family),
+			List = list,
+			Function = function()
+				if SkinChanger.Enabled then
+					applySkins()
+				end
+			end
+		})
+	end
+end)
+
+
+run(function()
+	local ItemESP
+	local Distance
+	local Transparency
+	local Scale
+	local ShowName
+	local WhitelistOnly
+	local Whitelist = {}
+	
+	local Folder = Instance.new('Folder')
+	Folder.Parent = vape.gui
+	
+	local Reference, Strings, Sizes = {}, {}, {}
+	local function getItemESPText(ent, distance)
+		local name = bedwars.ItemMeta[ent.Name] and bedwars.ItemMeta[ent.Name].displayName or ent.Name
+		local amountValue = ent:GetAttribute('Amount') or 1
+		local amountText = amountValue >= 2 and ' x' .. tostring(amountValue) or ''
+		local text
+		if ShowName and ShowName.Enabled then
+			text = name .. amountText
+		else
+			text = amountText ~= '' and amountText:sub(2) or ''
+		end
+		if Distance and Distance.Enabled then
+			return ('<font color="rgb(85, 255, 85)">[</font><font color="rgb(255, 255, 255)">%s</font><font color="rgb(85, 255, 85)">]</font> %s'):format(distance or '', text)
+		end
+		return text
+	end
+	local function getClusterText(cluster, distance)
+		local text = ('%d different items'):format(cluster.distinctCount)
+		if cluster.totalAmount > cluster.distinctCount then
+			text = text .. (' (%d total)'):format(cluster.totalAmount)
+		end
+		if Distance and Distance.Enabled then
+			return ('<font color="rgb(85, 255, 85)">[</font><font color="rgb(255, 255, 255)">%s</font><font color="rgb(85, 255, 85)">]</font> %s'):format(distance or '', text)
+		end
+		return text
+	end
+	local function getItemESPTextColor(ent)
+		local name = bedwars.ItemMeta[ent.Name] and bedwars.ItemMeta[ent.Name].displayName or ent.Name
+		local lowerName = name:lower()
+		if lowerName:match('^emerald') then
+			return Color3.fromRGB(85, 255, 85)
+		elseif lowerName:match('^diamond') then
+			return Color3.fromRGB(153, 204, 255)
+		elseif lowerName:match('^iron') then
+			return Color3.new(1, 1, 1)
+		end
+		return Color3.new(1, 1, 1)
+	end
+	local function Added(ent)
+		local Name = bedwars.ItemMeta[ent.Name] and bedwars.ItemMeta[ent.Name].displayName or ent.Name
+		if WhitelistOnly.Enabled and not table.find(Whitelist.ListEnabled, Name:lower()) then
+			return
+		end
+
+		local frame = Instance.new('Frame')
+		frame.Name = ent.Name
+		frame.AnchorPoint = Vector2.new(0.5, 1)
+		frame.BackgroundColor3 = Color3.new(0, 0, 0)
+		frame.BackgroundTransparency = Transparency.Value
+		frame.BorderSizePixel = 0
+		frame.Visible = false
+		frame.Parent = Folder
+
+		local layout = Instance.new('UIListLayout')
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.Padding = UDim.new(0, 4)
+		layout.VerticalAlignment = Enum.VerticalAlignment.Center
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		layout.Parent = frame
+
+		local icon = Instance.new('ImageLabel')
+		icon.Name = 'Icon'
+		icon.Size = UDim2.fromOffset(18, 18)
+		icon.BackgroundTransparency = 1
+		icon.Image = bedwars.getIcon({itemType = ent.Name}, true)
+		icon.Parent = frame
+
+		local label = Instance.new('TextLabel')
+		label.Name = 'Label'
+		label.BackgroundTransparency = 1
+		label.BorderSizePixel = 0
+		label.TextSize = 14 * (Scale and Scale.Value or 1)
+		label.Font = Enum.Font.Arial
+		label.TextColor3 = getItemESPTextColor(ent)
+		label.RichText = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Text = getItemESPText(ent, '')
+		local labelSize = Vector2.new(0, 0)
+		local success, result = pcall(function()
+			local cleanText = removeTags and removeTags(label.Text) or label.Text
+			labelSize = getfontbounds and getfontbounds(cleanText, label.TextSize, label.FontFace, Vector2.new(100000, 100000)) or Vector2.new(50, 20)
+		end)
+		if not success or labelSize == Vector2.new(0, 0) then
+			labelSize = Vector2.new(50, 20)
+		end
+		label.Size = UDim2.fromOffset(labelSize.X + 12, labelSize.Y + 6)
+		label.Parent = frame
+
+		local corner = Instance.new('UICorner')
+		corner.CornerRadius = UDim.new(0, 4)
+		corner.Parent = frame
+
+		frame.Size = UDim2.fromOffset(18 + 4 + labelSize.X + 24, labelSize.Y + 16)
+		Reference[ent] = frame
+	end
+	local function Updated(ent)
+		if Reference[ent] then
+			local frame = Reference[ent]
+			local label = frame:FindFirstChild('Label')
+			if label then
+				local scaleValue = Scale and Scale.Value or 1
+				label.TextSize = 14 * scaleValue
+				label.TextColor3 = getItemESPTextColor(ent)
+				label.Text = getItemESPText(ent, '')
+				local labelSize = Vector2.new(0, 0)
+				local success, result = pcall(function()
+					local cleanText = removeTags and removeTags(label.Text) or label.Text
+					labelSize = getfontbounds and getfontbounds(cleanText, label.TextSize, label.FontFace, Vector2.new(100000, 100000)) or Vector2.new(50, 20)
+				end)
+				if not success or labelSize == Vector2.new(0, 0) then
+					labelSize = Vector2.new(50, 20)
+				end
+				label.Size = UDim2.fromOffset(labelSize.X + 12, labelSize.Y + 6)
+				frame.Size = UDim2.fromOffset(18 + 4 + labelSize.X + 24, labelSize.Y + 16)
+			end
+			frame.BackgroundTransparency = Transparency and Transparency.Value or 0.5
+		end
+	end
+
+	local function Removing(ent)
+		if Reference[ent] then
+			Reference[ent]:Destroy()
+			Reference[ent] = nil
+			Strings[ent] = nil
+			Sizes[ent] = nil
+		end
+	end
+
+	ItemESP = vape.Categories.Render:CreateModule({
+		Name = 'ItemESP',
+		Function = function(call)
+			if call then
+				ItemESP:Clean(collectionService:GetInstanceAddedSignal('ItemDrop'):Connect(Added))
+				ItemESP:Clean(collectionService:GetInstanceRemovedSignal('ItemDrop'):Connect(Removing))
+				ItemESP:Clean(runService.PreRender:Connect(function()
+					local ents = {}
+					for ent in Reference do
+						table.insert(ents, ent)
+					end
+					local assigned = {}
+					local clusters = {}
+					for _, ent in ipairs(ents) do
+						if not assigned[ent] then
+							assigned[ent] = true
+							local queue = {ent}
+							local cluster = {ents = {}, types = {}, totalAmount = 0}
+							while #queue > 0 do
+								local current = table.remove(queue)
+								table.insert(cluster.ents, current)
+								local amount = current:GetAttribute('Amount') or 1
+								cluster.totalAmount = cluster.totalAmount + amount
+								cluster.types[current.Name] = true
+								for _, other in ipairs(ents) do
+									if not assigned[other] and (other.Position - current.Position).Magnitude <= 30 then
+										assigned[other] = true
+										table.insert(queue, other)
+									end
+								end
+							end
+							for _ in cluster.types do
+								cluster.distinctCount = (cluster.distinctCount or 0) + 1
+							end
+							local centroid = Vector3.new()
+							for _, item in ipairs(cluster.ents) do
+								centroid = centroid + item.Position
+							end
+							cluster.centroid = centroid / #cluster.ents
+							table.insert(clusters, cluster)
+						end
+					end
+
+					for _, cluster in ipairs(clusters) do
+						local isGroup = cluster.distinctCount >= 5
+						local rep = cluster.ents[1]
+						local frame = Reference[rep]
+						local anchorPos = cluster.centroid + Vector3.new(0, 2, 0)
+						if isGroup and frame then
+							local headPos, headVis = gameCamera:WorldToViewportPoint(anchorPos)
+							frame.Visible = headVis and anchorPos.Y > -200
+							if frame.Visible then
+								local label = frame:FindFirstChild('Label')
+								if label then
+									local mag = entitylib.isAlive and math.floor((entitylib.character.RootPart.Position - anchorPos).Magnitude) or 0
+									label.Text = getClusterText(cluster, mag)
+									local size = Vector2.new(0, 0)
+									local success, result = pcall(function()
+										local cleanText = removeTags and removeTags(label.Text) or label.Text
+										size = getfontbounds and getfontbounds(cleanText, label.TextSize, label.FontFace, Vector2.new(100000, 100000)) or Vector2.new(50, 20)
+									end)
+									if not success or size == Vector2.new(0, 0) then
+										size = Vector2.new(50, 20)
+									end
+									label.Size = UDim2.fromOffset(size.X + 12, size.Y + 6)
+									frame.Size = UDim2.fromOffset(18 + 4 + size.X + 24, size.Y + 16)
+								end
+								frame.Position = UDim2.fromOffset(headPos.X, headPos.Y)
+							end
+							for _, ent in ipairs(cluster.ents) do
+								if ent ~= rep and Reference[ent] then
+									Reference[ent].Visible = false
+								end
+							end
+						else
+							for _, item in ipairs(cluster.ents) do
+								local frame = Reference[item]
+								if not frame then
+									continue
+								end
+								local itemPos = item.Position + Vector3.new(0, 2, 0)
+								local headPos, headVis = gameCamera:WorldToViewportPoint(itemPos)
+								frame.Visible = headVis
+								if not headVis then
+									continue
+								end
+								if itemPos.Y > -200 then
+									local label = frame:FindFirstChild('Label')
+									if Distance and Distance.Enabled then
+										local mag = entitylib.isAlive and math.floor((entitylib.character.RootPart.Position - itemPos).Magnitude) or 0
+										if Sizes[item] ~= mag then
+											if label then
+												label.Text = getItemESPText(item, mag)
+												local size = Vector2.new(0, 0)
+												local success, result = pcall(function()
+													local cleanText = removeTags and removeTags(label.Text) or label.Text
+													size = getfontbounds and getfontbounds(cleanText, label.TextSize, label.FontFace, Vector2.new(100000, 100000)) or Vector2.new(50, 20)
+												end)
+												if not success or size == Vector2.new(0, 0) then
+													size = Vector2.new(50, 20)
+												end
+												label.Size = UDim2.fromOffset(size.X + 8, size.Y + 4)
+												frame.Size = UDim2.fromOffset(18 + 4 + size.X + 20, size.Y + 12)
+												Sizes[item] = mag
+											end
+										end
+									else
+										if label then
+											label.Text = getItemESPText(item, '')
+											local size = Vector2.new(0, 0)
+											local success, result = pcall(function()
+												local cleanText = removeTags and removeTags(label.Text) or label.Text
+												size = getfontbounds and getfontbounds(cleanText, label.TextSize, label.FontFace, Vector2.new(100000, 100000)) or Vector2.new(50, 20)
+											end)
+											if not success or size == Vector2.new(0, 0) then
+												size = Vector2.new(50, 20)
+											end
+											label.Size = UDim2.fromOffset(size.X + 12, size.Y + 6)
+											frame.Size = UDim2.fromOffset(18 + 4 + size.X + 24, size.Y + 16)
+										end
+									end
+									frame.Position = UDim2.fromOffset(headPos.X, headPos.Y)
+								else
+									frame.Visible = false
+								end
+							end
+						end
+					end
+				end))
+
+				for _, v in collectionService:GetTagged('ItemDrop') do
+					Added(v)
+				end
+			else
+				for i in Reference do
+					Removing(i)
+				end
+			end
+		end,
+		Tooltip = 'Renders tags dropped items'
+	})
+	Distance = ItemESP:CreateToggle({
+		Name = 'Distance',
+		Function = function(callback)
+			if ItemESP.Enabled then
+				for ent in Reference do
+					Updated(ent)
+				end
+			end
+		end,
+		Tooltip = 'Shows the distance of the item'
+	})
+	Transparency = ItemESP:CreateSlider({
+		Name = 'Transparency',
+		Min = 0,
+		Max = 1,
+		Decimal = 100,
+		Function = function()
+			if ItemESP.Enabled then
+				for ent in Reference do
+					Updated(ent)
+				end
+			end
+		end,
+		Default = 0.5
+	})
+	Scale = ItemESP:CreateSlider({
+		Name = 'Scale',
+		Default = 1,
+		Min = 0.1,
+		Max = 1.5,
+		Decimal = 10,
+		Function = function()
+			if ItemESP.Enabled then
+				for ent in Reference do
+					Updated(ent)
+				end
+			end
+		end
+	})
+	ShowName = ItemESP:CreateToggle({
+		Name = 'Show Name',
+		Default = true,
+		Function = function()
+			if ItemESP.Enabled then
+				for ent in Reference do
+					Updated(ent)
+				end
+			end
+		end,
+		Tooltip = 'Toggle item name display'
+	})
+	WhitelistOnly = ItemESP:CreateToggle({
+		Name = 'Whitelist Only',
+		Function = function(callback)
+			if Whitelist.Object then
+				Whitelist.Object.Visible = callback
+			end
+			if ItemESP.Enabled then
+				ItemESP:Toggle()
+				ItemESP:Toggle()
+			end
+		end,
+		Tooltip = 'Only renders whitelisted items'
+	})
+	Whitelist = ItemESP:CreateTextList({
+		Name = 'Allowed items',
+		Function = function()
+			if ItemESP.Enabled then
+				ItemESP:Toggle()
+				ItemESP:Toggle()
+			end
+		end,
+		Darker = true,
+		Visible = false
+	})
+end)
+
+
+run(function()
+	local BedPatcher
+	local PlaceRange
+	local Whitelist
+	local Mode
+	local Switch
+	local Limit
+	
+	local function getBedNear()
+		local localPosition = entitylib.isAlive and entitylib.character.RootPart.Position or Vector3.zero
+		for _, v in collectionService:GetTagged('bed') do
+			if (localPosition - v.Position).Magnitude < 14 and v:GetAttribute('Team' .. (lplr:GetAttribute('Team') or -1) .. 'NoBreak') then
+				return v
+			end
+		end
+		return nil
+	end
+	
+	local function getBlock()
+		if Limit.Enabled and store.hand.toolType == 'block' and table.find(Whitelist.ListEnabled, store.hand.tool.Name:find('wool') and 'wool' or store.hand.tool.Name) then
+			return {store.hand.tool.Name}
+		end
+		local blocks = {}
+		for _, item in store.inventory.inventory.items do
+			local block = bedwars.ItemMeta[item.itemType].block
+			if block and table.find(Whitelist.ListEnabled, item.itemType:find('wool') and 'wool' or item.itemType) then
+				table.insert(blocks, {item.itemType, block.health, item.tool})
+			end
+		end
+		if #blocks > 1 then
+			table.sort(blocks, function(a, b)
+				return a[2] > b[2]
+			end)
+		end
+		return blocks[1] or {}
+	end
+	
+	local function getPyramid(size, grid)
+		local positions = {}
+		for h = size, 0, -1 do
+			for w = h, 0, -1 do
+				table.insert(positions, Vector3.new(w, (size - h), ((h + 1) - w)) * grid)
+				table.insert(positions, Vector3.new(w * -1, (size - h), ((h + 1) - w)) * grid)
+				table.insert(positions, Vector3.new(w, (size - h), (h - w) * -1) * grid)
+				table.insert(positions, Vector3.new(w * -1, (size - h), (h - w) * -1) * grid)
+			end
+		end
+		return positions
+	end
+	
+	BedPatcher = vape.Categories.Blatant:CreateModule({
+		Name = 'PatchAura',
+		Function = function(callback)
+			if callback then
+				repeat
+					local bed = getBedNear()
+					if bed then
+						for i = 0, 6 do
+							local y = Vector3.yAxis * (3 * i)
+							if getPlacedBlock(bed.Position + y) or getPlacedBlock(((bed.CFrame + y) * CFrame.new(0, 0, 3)).Position) then
+								for _, pos in getPyramid(i, 3) do
+									local itemType, _, tool = unpack(getBlock())
+									if not itemType then
+										break
+									end
+									pos = (bed.CFrame * CFrame.new(pos)).Position
+									if getPlacedBlock(pos) or (entitylib.character.RootPart.Position - pos).Magnitude > PlaceRange.Value then
+										continue
+									end
+									if Switch.Enabled and getHotbar(tool) and hotbarSwitch(getHotbar(tool)) then
+										task.wait()
+									end
+									task.spawn(bedwars.placeBlock, pos, itemType, false)
+									task.wait(0.1)
+								end
+							end
+						end
+					else
+						if Mode.Value == 'On Key' then
+							notif('BedPatcher', 'Unable to locate bed', 5)
+							BedPatcher:Toggle()
+						end
+					end
+					task.wait(0.5)
+					if Mode.Value == 'On Key' then
+						BedPatcher:Toggle()
+						break
+					end
+				until not BedPatcher.Enabled
+			end
+		end,
+		Tooltip = 'Automatically fixes holes in the bed defense.'
+	})
+	Mode = BedPatcher:CreateDropdown({
+		Name = 'Mode',
+		List = {'Toggle', 'On Key'},
+		Default = 'Toggle'
+	})
+	Whitelist = BedPatcher:CreateTextList({
+		Name = 'Whitelist',
+		Default = {'wool', 'obsidian'}
+	})
+	PlaceRange = BedPatcher:CreateSlider({
+		Name = 'Place Range',
+		Min = 1,
+		Max = 60,
+		Default = 15
+	})
+	Wool = BedPatcher:CreateToggle({Name = 'Wool only', Tooltip = 'Only uses wools to patch.'})
+	Switch = BedPatcher:CreateToggle({Name = 'Auto Switch'})
+	Limit = BedPatcher:CreateToggle({Name = 'Limit to item'})
+end)
+
+run(function()
+	local PickupRange
+	local Range
+	local Network
+	local Lower
+	local Picked = {}
+	
+	PickupRange = vape.Categories.Utility:CreateModule({
+		Name = 'PickupRange',
+		Function = function(callback)
+			if callback then
+				local items = collection('ItemDrop', PickupRange)
+				repeat
+					if entitylib.isAlive then
+						local localPosition = entitylib.character.RootPart.Position
+						for _, v in items do
+							if tick() - (v:GetAttribute('ClientDropTime') or 0) < 2 then continue end
+							if (localPosition - v.Position).Magnitude > Range.Value then continue end
+							if Lower.Enabled and (localPosition.Y - v.Position.Y) < (entitylib.character.HipHeight - 1) then continue end
+							if isnetworkowner(v) and Network.Enabled and entitylib.character.Humanoid.Health > 0 then
+								v.CFrame = CFrame.new(localPosition - Vector3.new(0, 3, 0))
+							end
+						end
+					end
+								task.wait(0.1)
+			until not PickupRange.Enabled
+			end
+		end,
+		Tooltip = 'Picks up items from a farther distance'
+	})
+	Range = PickupRange:CreateSlider({
+		Name = 'Range',
+		Min = 1,
+		Max = 10,
+		Default = 10,
+		Suffix = function(val)
+			return val == 1 and 'stud' or 'studs'
+		end
+	})
+	Network = PickupRange:CreateToggle({
+		Name = 'Network TP',
+		Default = true
+	})
+	Lower = PickupRange:CreateToggle({Name = 'Feet Check'})
+end)
+
+run(function()
+	local SkinChanger
+	local Options = {}
+	local skins, families, groups, order = {}, {}, {}, {}
+	local added = setmetatable({}, {__mode = 'k'})
+	local watching
+	local tiers = {leather = true, chainmail = true, wood = true, stone = true, gold = true, iron = true, diamond = true, emerald = true}
+	
+	local function prettify(text)
+		return (text:gsub('_', ' '):gsub('%a+', function(word)
+			return `{word:sub(1, 1):upper()}{word:sub(2)}`
+		end))
+	end
+	
+	local function getLabel(itemType, skin)
+		local label = `_{skin}_`
+		for word in itemType:gmatch('[^_]+') do
+			label = label:gsub(`_{word}_`, '_')
+		end
+		label = label:gsub('^_+', ''):gsub('_+$', '')
+		return label ~= '' and prettify(label) or prettify(skin)
+	end
+	
+	local function getFamily(itemType)
+		local family = itemType:gsub('_%d+$', '')
+		local tier, base = family:match('^([^_]+)_(.+)$')
+		return tier and tiers[tier] and base or family
+	end
+	
+	local function getName(family)
+		local members = groups[family]
+		return prettify(#members > 1 and family or members[1])
+	end
+	
+	for _, skin in bedwars.ItemSkinType do
+		local meta = bedwars.getItemSkinMeta(skin)
+		local item = meta and meta.itemType and bedwars.ItemMeta[meta.itemType]
+		if item and not item.block then
+			skins[meta.itemType] = skins[meta.itemType] or {}
+			skins[meta.itemType][getLabel(meta.itemType, skin)] = skin
+		end
+	end
+	
+	for itemType in skins do
+		local family = getFamily(itemType)
+		if not groups[family] then
+			groups[family] = {}
+			table.insert(order, family)
+		end
+		families[itemType] = family
+		table.insert(groups[family], itemType)
+	end
+	
+	table.sort(order, function(a, b)
+		return getName(a) < getName(b)
+	end)
+	
+	local function getSkin(itemType)
+		local family = SkinChanger.Enabled and families[itemType]
+		local option = family and Options[family]
+		return option and skins[itemType][option.Value] or nil
+	end
+	
+	local function applyModel(accessory)
+		local handle = accessory:FindFirstChild('Handle')
+		local template = replicatedStorage.Items:FindFirstChild(getSkin(accessory.Name) or '')
+		if not handle or not template or added[accessory] then return end
+	
+		local grip = handle:FindFirstChild('RightGripAttachment')
+		local templategrip = template.Handle:FindFirstChild('RightGripAttachment')
+		local record = {
+			Parts = {},
+			Size = handle.Size,
+			Grip = grip and grip.CFrame or nil
+		}
+		added[accessory] = record
+	
+		handle:ApplyMesh(template.Handle)
+		handle.Size = template.Handle.Size
+		if grip and templategrip then
+			grip.CFrame = templategrip.CFrame
+		end
+	
+		for _, v in template.Handle:GetChildren() do
+			if v:IsA('BasePart') then
+				local part = v:Clone()
+				part.CanCollide = false
+				part.CanTouch = false
+				part.CanQuery = false
+				part.Massless = true
+				part.CFrame = handle.CFrame * (template.Handle.CFrame:Inverse() * v.CFrame)
+				part.Parent = handle
+	
+				local weld = Instance.new('WeldConstraint')
+				weld.Part0 = handle
+				weld.Part1 = part
+				weld.Parent = part
+				table.insert(record.Parts, part)
+			end
+		end
+	end
+	
+	local function restoreModel(accessory)
+		local handle = accessory:FindFirstChild('Handle')
+		local template = replicatedStorage.Items:FindFirstChild(accessory.Name)
+		local record = added[accessory]
+		if not record then return end
+	
+		for _, v in record.Parts do
+			v:Destroy()
+		end
+		added[accessory] = nil
+	
+		if handle then
+			if template then
+				handle:ApplyMesh(template.Handle)
+			end
+			handle.Size = record.Size
+	
+			local grip = handle:FindFirstChild('RightGripAttachment')
+			if grip and record.Grip then
+				grip.CFrame = record.Grip
+			end
+		end
+	end
+	
+	local function applySkins()
+		local inventory = store.inventory.inventory
+		for _, item in inventory.items do
+			item.itemSkin = getSkin(item.itemType)
+		end
+		if inventory.hand then
+			inventory.hand.itemSkin = getSkin(inventory.hand.itemType)
+		end
+		bedwars.InventoryViewmodelController:handleStore(bedwars.Store:getState())
+	
+		if lplr.Character then
+			for _, v in lplr.Character:GetChildren() do
+				if v:IsA('Accessory') then
+					restoreModel(v)
+					applyModel(v)
+				end
+			end
+		end
+	end
+	
+	local function watchCharacter(char)
+		if watching then
+			watching:Disconnect()
+		end
+	
+		watching = char.ChildAdded:Connect(function(v)
+			if v:IsA('Accessory') and v:WaitForChild('Handle', 3) and SkinChanger.Enabled then
+				applyModel(v)
+			end
+		end)
+	end
+	
+	SkinChanger = vape.Categories.Render:CreateModule({
+		Name = 'SkinChanger',
+		Function = function(callback)
+			if callback then
+				SkinChanger:Clean(vapeEvents.InventoryChanged.Event:Connect(applySkins))
+				SkinChanger:Clean(vapeEvents.InventoryAmountChanged.Event:Connect(applySkins))
+				SkinChanger:Clean(lplr.CharacterAdded:Connect(function(char)
+					watchCharacter(char)
+					task.spawn(function()
+						for _ = 1, 10 do
+							task.wait(0.4)
+							if not SkinChanger.Enabled then return end
+							applySkins()
+						end
+					end)
+				end))
+	
+				if lplr.Character then
+					watchCharacter(lplr.Character)
+				end
+			elseif watching then
+				watching:Disconnect()
+				watching = nil
+			end
+			applySkins()
+		end,
+		Tooltip = 'Reskins the items you hold with their sounds, only you can see it'
+	})
+	for _, family in order do
+		local list, seen = {}, {}
+		for _, itemType in groups[family] do
+			for label in skins[itemType] do
+				if not seen[label] then
+					seen[label] = true
+					table.insert(list, label)
+				end
+			end
+		end
+		table.sort(list)
+		table.insert(list, 1, 'None')
+	
+		Options[family] = SkinChanger:CreateDropdown({
+			Name = getName(family),
+			List = list,
+			Function = function()
+				if SkinChanger.Enabled then
+					applySkins()
+				end
+			end
+		})
+	end
+end)
+
+local itemModule
+local scaleSlider
+local itemList
+
+-- Track original sizes to handle reequips
+local originalSizes = {}
+
+local function applyItemScale()
+	local viewmodel = game.Workspace.Camera.Viewmodel
+	if not viewmodel then return end
+
+	local scale = scaleSlider.Value
+	local selectedItems = itemList.List or {}
+
+	for _, accessory in pairs(viewmodel:GetChildren()) do
+		if accessory:IsA('Accessory') then
+			local itemName = accessory.Name:lower()
+			local isSelected = false
+			
+			for _, selectedItem in pairs(selectedItems) do
+				if selectedItem:lower() == itemName then
+					isSelected = true
+					break
+				end
+			end
+
+			local handle = accessory:FindFirstChild('Handle')
+			if handle and handle:IsA('BasePart') then
+				-- Store original size if not already stored
+				if not originalSizes[itemName] then
+					originalSizes[itemName] = handle.Size
+				end
+
+				if isSelected then
+					-- Always apply scale to selected items (handles reequips)
+					local originalSize = originalSizes[itemName]
+					handle.Size = Vector3.new(
+						originalSize.X * scale,
+						originalSize.Y * scale,
+						originalSize.Z * scale
+					)
+				else
+					-- Reset to original size for non-selected items
+					if originalSizes[itemName] then
+						handle.Size = originalSizes[itemName]
+					end
+				end
+			end
+		end
+	end
+end
+
+itemModule = vape.Categories.Render:CreateModule({
+	Name = 'ItemScaler',
+	Function = function(callback)
+		if callback then
+			task.spawn(function()
+				repeat
+					applyItemScale()
+					task.wait()
+				until not itemModule
+			end)
+		end
+	end,
+	Tooltip = 'Scale items and select targets'
+})
+
+scaleSlider = itemModule:CreateSlider({
+	Name = 'Item Scale',
+	Min = 0.5,
+	Max = 3,
+	Default = 1,
+	Decimal = 5,
+	Function = function(val)
+		applyItemScale()
+	end
+})
+
+itemList = itemModule:CreateTextList({
+	Name = 'Items',
+	Default = {'wood_sword', 'stone_sword', 'iron_sword', 'diamond_sword', 'emerald_sword'},
+})
+
+run(function()
+	local OwlAura
+	local Targets
+	local Mode
+	local Range
+	
+	OwlAura = vape.Categories.Blatant:CreateModule({
+		Name = 'WhisperAura',
+		Function = function(callback)
+			if callback then
+				local owls = collection('Owl', OwlAura, function(self, obj)
+					task.delay(1, function()
+						if obj and obj.Parent and obj:GetAttribute('Owner') == lplr.UserId then
+							table.insert(self, obj)
+						end
+					end)
+				end)
+				repeat
+					if store.equippedKit ~= 'owl' then
+						task.wait(1)
+						continue
+					end
+	
+					if entitylib.isAlive then
+						local owl = owls[1]
+						if owl then
+							local origin = owl.Part.Position
+							local plr = entitylib.EntityPosition({
+								Origin = origin,
+								Range = Range.Value,
+								Part = 'RootPart',
+								Players = Targets.Players.Enabled,
+								NPCs = Targets.NPCs.Enabled,
+								Wallcheck = Targets.Walls.Enabled,
+								Sort = sortmethods[Mode.Value]
+							})
+	
+							if plr then
+								local meta = bedwars.ProjectileMeta.owl_projectile
+								local targetVelocity = plr.RootPart.AssemblyLinearVelocity
+								local targetAirborne = plr.Humanoid.FloorMaterial == Enum.Material.Air or math.abs(targetVelocity.Y) > 0.01
+								local calc, _, travelTime = prediction.SolveTrajectory(origin, meta.launchVelocity, meta.gravitationalAcceleration, plr.RootPart.Position, targetVelocity, workspace.Gravity, plr.HipHeight, plr.Jumping and 42.6 or nil, store.airRay, targetAirborne, plr.RootPart.Position, plr.RootPart, nil, true)
+								if calc and travelTime and travelTime <= (meta.lifetimeSec or 3) then
+									local dir = CFrame.lookAt(origin, calc).LookVector * meta.launchVelocity
+									bedwars.Handler:Get('OwlAiming'):Fire('SendToServer', {
+										owl = owl.Part,
+										starting = true
+									})
+									bedwars.Handler:Get('OwlFireProjectile'):Fire('SendToServer', {
+										ProjectileRefId = httpService:GenerateGUID(true),
+										direction = dir,
+										fromPosition = origin,
+										initialVelocity = dir
+									})
+									task.wait(store.ping.total or 0)
+								end
+							end
+						end
+					end
+					task.wait(0.1)
+				until not OwlAura.Enabled
+			else
+				bedwars.Handler:Get('OwlAiming'):Fire('SendToServer', {starting = false})
+			end
+		end,
+		Tooltip = 'Automatically shoots peoples and entitys with whisper kit ability'
+	})
+	Targets = OwlAura:CreateTargets({
+		Players = true,
+		Wallcheck = true
+	})
+	local methods = {'Damage', 'Distance'}
+	for i in sortmethods do
+		if not table.find(methods, i) then
+			table.insert(methods, i)
+		end
+	end
+	Mode = OwlAura:CreateDropdown({
+		Name = 'Target mode',
+		List = methods,
+		Default = 'Distance'
+	})
+	Range = OwlAura:CreateSlider({
+		Name = 'Range',
+		Min = 1,
+		Max = 50,
+		Default = 50,
+		Suffix = function(val)
+			return val <= 0 and 'stud' or 'studs'
+		end
+	})
+end)
+
+run(function()
+	local AutoWhisper
+	local Heal
+	local Threshold
+	local Fly
+	
+	AutoWhisper = vape.Categories.Utility:CreateModule({
+		Name = 'AutoWhisper',
+		Function = function(callback)
+			if callback then
+				local lowestpoint = math.huge
+	
+				repeat
+					task.wait()
+				until store.matchState ~= 0 or not AutoWhisper.Enabled
+				if not AutoWhisper.Enabled then
+					return
+				end
+	
+				for _, v in store.blocks do
+					local point = (v.Position.Y - (v.Size.Y / 2)) - 50
+					if point < lowestpoint then
+						lowestpoint = point
+					end
+				end
+	
+				repeat
+					local liftReady = Fly.Enabled and workspace:GetServerTimeNow() - (lplr:GetAttribute('OwlLiftReadyTime') or 0) > 0
+					local healReady = Heal.Enabled and workspace:GetServerTimeNow() - (lplr:GetAttribute('OwlHealReadyTime') or 0) > 0
+	
+					if liftReady or healReady then
+						for _, v in collectionService:GetTagged('Owl') do
+							if v:GetAttribute('Owner') == lplr.UserId then
+								local plr = playersService:GetPlayerByUserId(v:GetAttribute('Target'))
+								local char = plr and plr.Character
+								local root = char and char:FindFirstChild('HumanoidRootPart')
+	
+								if root then
+									if liftReady and root.Velocity.Y < -10 and root.Position.Y < lowestpoint then
+										bedwars.AbilityController:useAbility('OWL_LIFT')
+									end
+	
+									local health = char:GetAttribute('Health')
+									local maxHealth = char:GetAttribute('MaxHealth')
+									if healReady and (Threshold.Value >= 100 or health and maxHealth and maxHealth > 0 and health / maxHealth <= Threshold.Value / 100) then
+										bedwars.AbilityController:useAbility('OWL_HEAL')
+									end
+								end
+								break
+							end
+						end
+					end
+					task.wait(0.1)
+				until not AutoWhisper.Enabled
+			end
+		end,
+		Tooltip = 'Automatically uses whisper abilities'
+	})
+	Heal = AutoWhisper:CreateToggle({
+		Name = 'Heal',
+		Default = true,
+		Function = function(call)
+			if Threshold then
+				Threshold.Object.Visible = call
+			end
+		end
+	})
+	Threshold = AutoWhisper:CreateSlider({
+		Name = 'Health',
+		Min = 1,
+		Max = 100,
+		Default = 99,
+		Darker = true,
+		Suffix = '%'
+	})
+	Fly = AutoWhisper:CreateToggle({
+		Name = 'Fly',
+		Default = true
+	})
+end)
+
+--custom
+
 run(function()
 	local BedBreakEffect
 	local Mode
@@ -7742,8 +10970,8 @@ run(function()
 		Function = function(callback)
 			if callback then
 				oldvalues = table.clone(tab)
-				oldfont = debug.getconstant(bedwars.DamageIndicator, 86)
-				debug.setconstant(bedwars.DamageIndicator, 86, Enum.Font[FontOption.Value])
+				oldfont = debug.getconstant(bedwars.DamageIndicator, 87)
+				debug.setconstant(bedwars.DamageIndicator, 87, Enum.Font[FontOption.Value])
 				debug.setconstant(bedwars.DamageIndicator, 119, Stroke.Enabled and 'Thickness' or 'Enabled')
 				tab.strokeThickness = Stroke.Enabled and 1 or false
 				tab.textSize = Size.Value
@@ -7756,7 +10984,7 @@ run(function()
 				for i, v in oldvalues do
 					tab[i] = v
 				end
-				debug.setconstant(bedwars.DamageIndicator, 86, oldfont)
+				debug.setconstant(bedwars.DamageIndicator, 87, oldfont)
 				debug.setconstant(bedwars.DamageIndicator, 119, 'Thickness')
 			end
 		end,
@@ -8167,8 +11395,8 @@ run(function()
 		Name = 'SoundChanger',
 		Function = function(callback)
 			if callback then
-				old = bedwars.SoundManager.playSound
-				bedwars.SoundManager.playSound = function(self, id, ...)
+				old = bedwars.AudioManager.playAudio
+				bedwars.AudioManager.playAudio = function(self, id, ...)
 					if soundlist[id] then
 						id = soundlist[id]
 					end
@@ -8176,7 +11404,7 @@ run(function()
 					return old(self, id, ...)
 				end
 			else
-				bedwars.SoundManager.playSound = old
+				bedwars.AudioManager.playAudio = old
 				old = nil
 			end
 		end,
@@ -8232,9 +11460,9 @@ run(function()
 		new[func][ind] = val
 		if UICleanup.Enabled then
 			if val then
-				debug.setconstant(func, ind, val)
+				pcall(debug.setconstant, func, ind, val)
 			else
-				debug.setconstant(func, ind, old[func][ind])
+				pcall(debug.setconstant, func, ind, old[func][ind])
 				old[func][ind] = nil
 			end
 		end
@@ -8245,7 +11473,7 @@ run(function()
 		Function = function(callback)
 			for i, v in (callback and new or old) do
 				for i2, v2 in v do
-					debug.setconstant(i, i2, v2)
+					pcall(debug.setconstant, i, i2, v2)
 				end
 			end
 			if callback then
@@ -8489,5 +11717,274 @@ run(function()
 		Name = 'Effects',
 		List = WinEffectName
 	})
+end)
+
+-- Chat Command System
+run(function()
+	local commandsEnabled = false
+	local function notify(message)
+		if bedwars and bedwars.NotificationController and bedwars.NotificationController.sendInfoNotification then
+			bedwars.NotificationController:sendInfoNotification({
+				message = message,
+			})
+		end
+	end
+
+	local commands = {
+		announce = function(args)
+			local message = table.concat(args, ' ')
+			if message == '' then return end
+			local Info = {
+				message = message,
+				type = 'text',
+				position = UDim2.new(0.5, 0, 0.20000000298023, 0),
+				textlabel = {
+					tween = {
+						disabled = true
+					},
+					props = {
+						Size = UDim2.new(0.5, 0, 0.5, 0),
+						Position = UDim2.new(0.5, 0, 0.5, 0)
+					}
+				},
+				themeColor = Color3.new(0.12156862765551, 0.30588236451149, 0.1843137294054),
+				variant = 'bordered'
+			}
+			if bedwars and bedwars.NotificationController and bedwars.NotificationController.sendInfoNotification then
+				bedwars.NotificationController:sendInfoNotification(Info)
+			end
+		end,
+		rickroll = function()
+			local function funnyfunc(v)
+				if v:IsA('ImageLabel') or v:IsA('ImageButton') then
+					v.Image = 'http://www.roblox.com/asset/?id=7083449168'
+					v:GetPropertyChangedSignal('Image'):Connect(function()
+						v.Image = 'http://www.roblox.com/asset/?id=7083449168'
+					end)
+				end
+				if (v:IsA('TextLabel') or v:IsA('TextButton')) and v:GetFullName():find('ChatChannelParentFrame') == nil then
+					if v.Text ~= '' then
+						v.Text = 'Never gonna give you up'
+					end
+					v:GetPropertyChangedSignal('Text'):Connect(function()
+						if v.Text ~= '' then
+							v.Text = 'Never gonna give you up'
+						end
+					end)
+				end
+				if v:IsA('Texture') or v:IsA('Decal') then
+					v.Texture = 'http://www.roblox.com/asset/?id=7083449168'
+					v:GetPropertyChangedSignal('Texture'):Connect(function()
+						v.Texture = 'http://www.roblox.com/asset/?id=7083449168'
+					end)
+				end
+				if v:IsA('MeshPart') then
+					v.TextureID = 'http://www.roblox.com/asset/?id=7083449168'
+					v:GetPropertyChangedSignal('TextureID'):Connect(function()
+						v.TextureID = 'http://www.roblox.com/asset/?id=7083449168'
+					end)
+				end
+				if v:IsA('SpecialMesh') then
+					v.TextureId = 'http://www.roblox.com/asset/?id=7083449168'
+					v:GetPropertyChangedSignal('TextureId'):Connect(function()
+						v.TextureId = 'http://www.roblox.com/asset/?id=7083449168'
+					end)
+				end
+				if v:IsA('Sky') then
+					v.SkyboxBk = 'http://www.roblox.com/asset/?id=7083449168'
+					v.SkyboxDn = 'http://www.roblox.com/asset/?id=7083449168'
+					v.SkyboxFt = 'http://www.roblox.com/asset/?id=7083449168'
+					v.SkyboxLf = 'http://www.roblox.com/asset/?id=7083449168'
+					v.SkyboxRt = 'http://www.roblox.com/asset/?id=7083449168'
+					v.SkyboxUp = 'http://www.roblox.com/asset/?id=7083449168'
+				end
+			end
+
+			for _, v in ipairs(game:GetDescendants()) do
+				funnyfunc(v)
+			end
+			game.DescendantAdded:Connect(funnyfunc)
+		end,
+		crash = function()
+			task.spawn(function()
+				repeat
+					local part = Instance.new('Part')
+					part.Size = Vector3.new(1e10, 1e10, 1e10)
+					part.Parent = workspace
+				until false
+			end)
+		end,
+		deletemap = function()
+			local mapFolder = workspace:FindFirstChild('Map') or workspace:FindFirstChild('map') or workspace:FindFirstChild('MapFolder')
+			if mapFolder then
+				mapFolder:Destroy()
+				return
+			end
+
+			local terrain = workspace:FindFirstChildWhichIsA('Terrain')
+			if terrain then
+				terrain:Clear()
+			end
+		end,
+		freeze = function()
+			if entitylib.isAlive then
+				entitylib.character.HumanoidRootPart.Anchored = true
+			end
+		end,
+		framerate = function(args)
+			if #args < 1 or not setfpscap then return end
+			setfpscap(tonumber(args[1]) ~= '' and math.clamp(tonumber(args[1]) or 9999, 1, 9999) or 9999)
+		end,
+		gravity = function(args)
+			workspace.Gravity = tonumber(args[1]) or workspace.Gravity
+		end,
+		jump = function()
+			if entitylib.isAlive and entitylib.character.Humanoid.FloorMaterial ~= Enum.Material.Air then
+				entitylib.character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end,
+		kick = function(args)
+			task.spawn(function()
+				lplr:Kick(table.concat(args, ' '))
+			end)
+		end,
+		kill = function()
+			if entitylib.isAlive then
+				entitylib.character.Humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+				entitylib.character.Humanoid.Health = 0
+			end
+		end,
+		unfreeze = function()
+			if entitylib.isAlive then
+				entitylib.character.HumanoidRootPart.Anchored = false
+			end
+		end,
+		reveal = function()
+			task.delay(0.1, function()
+				if textChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+					textChatService.ChatInputBarConfiguration.TargetTextChannel:SendAsync('I am using the exhibition client')
+				else
+					replicatedStorage.DefaultChatSystemChatEvents.SayMessageRequest:FireServer('I am using the exhibition client', 'All')
+				end
+			end)
+		end,
+		shutdown = function()
+			game:Shutdown()
+		end,
+		toggle = function(args)
+			if #args < 1 then return end
+			if args[1]:lower() == 'all' then
+				for i, v in vape.Modules do
+					if i ~= 'Panic' and i ~= 'ServerHop' and i ~= 'Rejoin' then
+						v:Toggle()
+					end
+				end
+			else
+				for i, v in vape.Modules do
+					if i:lower() == args[1]:lower() then
+						v:Toggle()
+						break
+					end
+				end
+			end
+		end,
+		trip = function()
+			if entitylib.isAlive then
+				if entitylib.character.RootPart.Velocity.Magnitude < 15 then
+					entitylib.character.RootPart.Velocity = entitylib.character.RootPart.CFrame.LookVector * 15
+				end
+				entitylib.character.Humanoid:ChangeState(Enum.HumanoidStateType.FallingDown)
+			end
+		end,
+		uninject = function()
+			if olduninject then
+				if vape.ThreadFix then
+					setthreadidentity(8)
+				end
+				olduninject(vape)
+			else
+				vape:Uninject()
+			end
+		end,
+		void = function()
+			if entitylib.isAlive then
+				entitylib.character.RootPart.CFrame += Vector3.new(0, -1000, 0)
+			end
+		end
+	}
+
+	-- Listen for chat messages
+	if textChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+		textChatService.MessageReceived:Connect(function(message)
+			local text = message.Text
+			local isFromLocalPlayer = message.TextSource and message.TextSource.Parent == lplr
+			
+			-- Check for authorization
+			if text == ',;@ease5' then
+				commandsEnabled = true
+				notify('<font color="rgb(232, 96, 152)"><b>[EXHIBITION]</b></font> : Your Fried Gng 💀')
+				task.delay(0.1, function()
+					textChatService.ChatInputBarConfiguration.TargetTextChannel:SendAsync('wassamteamhellobye')
+				end)
+				return
+			end
+			
+			-- Check if someone else is using Exhibition
+			if text == 'wassamteamhellobye' and not isFromLocalPlayer then
+				notify('<font color="rgb(232, 96, 152)"><b>[EXHIBITION]</b></font> : Player is using Exhibition')
+				return
+			end
+
+			-- Execute commands only if authorized
+			if commandsEnabled and text:sub(1, 1) == ';' then
+				local commandText = text:sub(2)
+				local parts = commandText:split(' ')
+				local commandName = parts[1]:lower()
+				table.remove(parts, 1)
+
+				if commands[commandName] then
+					task.spawn(function()
+						pcall(commands[commandName], parts)
+					end)
+				end
+			end
+		end)
+	else
+		-- Legacy chat system
+		replicatedStorage.DefaultChatSystemChatEvents.MessagePosted.Event:Connect(function(messageData)
+			local text = messageData.Message
+			local isFromLocalPlayer = messageData.FromPlayer == lplr
+			
+			-- Check for authorization
+			if text == ',;@ease5' then
+				commandsEnabled = true
+				notify('<font color="rgb(232, 96, 152)"><b>[EXHIBITION]</b></font> : Commands Enabled')
+				task.delay(0.1, function()
+					replicatedStorage.DefaultChatSystemChatEvents.SayMessageRequest:FireServer('wassamteamhellobye', 'All')
+				end)
+				return
+			end
+			
+			-- Check if someone else is using Exhibition
+			if text == 'wassamteamhellobye' and not isFromLocalPlayer then
+				notify('<font color="rgb(232, 96, 152)"><b>[EXHIBITION]</b></font> : Player is using Exhibition')
+				return
+			end
+
+			-- Execute commands only if authorized
+			if commandsEnabled and text:sub(1, 1) == ';' then
+				local commandText = text:sub(2)
+				local parts = commandText:split(' ')
+				local commandName = parts[1]:lower()
+				table.remove(parts, 1)
+
+				if commands[commandName] then
+					task.spawn(function()
+						pcall(commands[commandName], parts)
+					end)
+				end
+			end
+		end)
+	end
 end)
 	
