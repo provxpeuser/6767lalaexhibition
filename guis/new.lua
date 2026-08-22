@@ -1,4 +1,3 @@
---This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 local vape = {
 	ActiveBinds = {},
 	Categories = {},
@@ -18,7 +17,7 @@ local vape = {
 	SettingToggleNotifications = {},
 	ThreadFix = setthreadidentity and true or false,
 	ToggleNotifications = {},
-	Version = '4.22',
+	Version = 'Exhibition 4.22',
 	Windows = {}
 }
 
@@ -27,6 +26,13 @@ local run = function(func)
 end
 local cloneref = cloneref or function(obj)
 	return obj
+end
+local table_clone = table.clone or function(tab)
+	local new = {}
+	for k, v in tab do
+		new[k] = v
+	end
+	return new
 end
 local tweenService = cloneref(game:GetService('TweenService'))
 local inputService = cloneref(game:GetService('UserInputService'))
@@ -203,7 +209,7 @@ do
 			createDownloader(path)
 
 			local success, data = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/7GrandDadPGN/VapeCompiled/'..readfile('exhibition/profiles/commit.txt')..'/'..select(1, path:gsub('exhibition/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition'..readfile('exhibition/profiles/commit.txt')..'/'..select(1, path:gsub('exhibition/', '')), true)
 			end)
 
 			if not success or data == '404: Not Found' then
@@ -1079,7 +1085,7 @@ function vape:LoadGUI()
 			if shared.VapeDeveloper then
 				loadstring(readfile('exhibition/loader.lua'), 'loader')()
 			else
-				loadstring(game:HttpGet('https://raw.githubusercontent.com/7GrandDadPGN/VapeCompiled/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
+				loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
 			end
 		end,
 		Tooltip = 'This will set your profile to the default settings of Vape'
@@ -1100,7 +1106,7 @@ function vape:LoadGUI()
 			if shared.VapeDeveloper then
 				loadstring(readfile('exhibition/loader.lua'), 'loader')()
 			else
-				loadstring(game:HttpGet('https://raw.githubusercontent.com/7GrandDadPGN/VapeCompiled/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
+				loadfile("exhibition/main.lua")()
 			end
 		end,
 		Tooltip = 'Reloads vape for debugging purposes'
@@ -1233,7 +1239,7 @@ function vape:LoadGUI()
 				if shared.VapeDeveloper then
 					loadstring(readfile('exhibition/loader.lua'), 'loader')()
 				else
-					loadstring(game:HttpGet('https://raw.githubusercontent.com/7GrandDadPGN/VapeCompiled/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
+					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
 				end
 			end
 		end,
@@ -2049,7 +2055,7 @@ function vape:LoadGUI()
 			local entitylib = vape.Libraries
 			if not entitylib then return end
 		
-			local cloned = table.clone(self.Targets)
+			local cloned = table_clone(self.Targets)
 			for index, expire in cloned do
 				if expire < tick() then
 					self.Targets[index] = nil
@@ -2626,9 +2632,12 @@ components = {
 			end
 		
 			self.Binding = nil
-			self.Keys = table.clone(keys)
+			self.Keys = table_clone(keys)
 		
 			if mouse then
+				if vape.ThreadFix then
+					setthreadidentity(8)
+				end
 				icon.Image = getvapeasset('exhibition/assets/new/edit.png')
 		
 				if cover then
@@ -2636,12 +2645,18 @@ components = {
 					cover.Size = UDim2.fromOffset(getfontbounds(coverlabel.Text, coverlabel.TextSize, coverlabel.FontFace).X + 20, 40)
 		
 					task.delay(1, function()
+						if vape.ThreadFix then
+							setthreadidentity(8)
+						end
 						cover.Visible = false
 					end)
 				end
 			end
 		
 			if #keys <= 0 then
+				if vape.ThreadFix then
+					setthreadidentity(8)
+				end
 				label.Visible = false
 				icon.Visible = true
 				bind.Size = UDim2.fromOffset(20, 20)
@@ -2651,6 +2666,9 @@ components = {
 					table.remove(vape.ActiveBinds, index)
 				end
 			else
+				if vape.ThreadFix then
+					setthreadidentity(8)
+				end
 				bind.Visible = true
 				label.Visible = true
 				icon.Visible = false
@@ -7261,8 +7279,8 @@ components = {
 	TextList = function(props, children, api)
 		local component = {
 			Index = getTableSize(api.Options),
-			List = props.Default and table.clone(props.Default) or {},
-			ListEnabled = props.Default and table.clone(props.Default) or {},
+			List = props.Default and table_clone(props.Default) or {},
+			ListEnabled = props.Default and table_clone(props.Default) or {},
 			Objects = {},
 			Type = 'TextList',
 			Window = {Visible = false}
