@@ -1,4 +1,3 @@
---This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 repeat task.wait() until game:IsLoaded()
 if shared.vape then shared.vape:Uninject() end
 
@@ -57,7 +56,7 @@ local function finishLoading()
 				if shared.VapeDeveloper then
 					loadstring(readfile('exhibition/loader.lua'), 'loader')()
 				else
-					loadfile("exhibition/loader.lua")()
+					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true), 'loader')()
 				end
 			]]
 			if shared.VapeDeveloper then
