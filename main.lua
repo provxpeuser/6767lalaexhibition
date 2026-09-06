@@ -56,7 +56,7 @@ local function finishLoading()
 				if shared.VapeDeveloper then
 					loadstring(readfile('exhibition/main.lua'), 'main')()
 				else
-					loadfile("exhibition/loader.lua")()
+					loadfile("exhibition/main.lua")()
 				end
 			]]
 			if shared.VapeDeveloper then
