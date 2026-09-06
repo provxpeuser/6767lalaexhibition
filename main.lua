@@ -55,9 +55,9 @@ local function finishLoading()
 			local teleportScript = [[
 				shared.vapereload = true
 				if shared.VapeDeveloper then
-					loadstring(readfile('exhibition/loader.lua'), 'loader')()
+					loadstring(readfile('exhibition/main.lua'), 'main')()
 				else
-					loadfile("exhibition/loader.lua")()
+					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/main.lua', true), 'main')()
 				end
 			]]
 			if shared.VapeDeveloper then

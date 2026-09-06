@@ -1,3 +1,4 @@
+--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 local loadstring = function(...)
 	local res, err = loadstring(...)
 	if err and vape then
@@ -283,6 +284,34 @@ vape.Libraries.auraanims = {
 		{CFrame = CFrame.new(0.7, -0.71, 0.59) * CFrame.Angles(math.rad(-84), math.rad(50), math.rad(-38)), Time = 0.1},
 		{CFrame = CFrame.new(0.7, -0.71, 0.59) * CFrame.Angles(math.rad(-84), math.rad(50), math.rad(-38)), Time = 0.05},
 		{CFrame = CFrame.new(0.63, -0.1, 1.37) * CFrame.Angles(math.rad(-84), math.rad(50), math.rad(-38)), Time = 0.15}
+	},
+	AlSploitHeartbeat = {
+		{CFrame = CFrame.new(0.2, 0, -1.3) * CFrame.Angles(math.rad(100), math.rad(100), math.rad(130)), Time = 0.15},
+		{CFrame = CFrame.new(0, -0.2, -1.7) * CFrame.Angles(math.rad(40), math.rad(111), math.rad(180)), Time = 0.15}
+	},
+	AlSploitClassic = {
+		{CFrame = CFrame.new(0.2, 0, -1.3) * CFrame.Angles(math.rad(111), math.rad(111), math.rad(130)), Time = 0.17},
+		{CFrame = CFrame.new(0, -0.2, -1.7) * CFrame.Angles(math.rad(30), math.rad(111), math.rad(190)), Time = 0.17}
+	},
+	AlSploitOld = {
+		{CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(220), math.rad(100), math.rad(100)), Time = 0.25},
+		{CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(0), math.rad(0), math.rad(0)), Time = 0.25}
+	},
+	Neutral = {
+		{CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(0), math.rad(0), math.rad(0)), Time = 0.05}
+	},
+	['PRISMASTRAL'] = {
+		{CFrame = CFrame.new(0.7, -0.7, 0.6) * CFrame.Angles(math.rad(-16), math.rad(60), math.rad(-80)), Time = 0.08},
+		{CFrame = CFrame.new(0.65, -0.58, 0.8) * CFrame.Angles(math.rad(-5), math.rad(55), math.rad(-90)), Time = 0.08},
+		{CFrame = CFrame.new(0.82, -0.88, -0.85) * CFrame.Angles(math.rad(-98), math.rad(60), math.rad(0)), Time = 0.10},
+		{CFrame = CFrame.new(0.95, -1.06, -2.25) * CFrame.Angles(math.rad(-179), math.rad(61), math.rad(80)), Time = 0.14}
+	},
+	['Cat V6'] = {
+		{CFrame = CFrame.new(0.63, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(25), math.rad(-60)), Time = 0.08},
+		{CFrame = CFrame.new(0.60, -0.65, 0.65) * CFrame.Angles(math.rad(-38), math.rad(38), math.rad(-80)), Time = 0.07},
+		{CFrame = CFrame.new(0.68, -0.75, 0.55) * CFrame.Angles(math.rad(-42), math.rad(55), math.rad(-100)), Time = 0.08},
+		{CFrame = CFrame.new(0.65, -0.72, 0.58) * CFrame.Angles(math.rad(-40), math.rad(68), math.rad(-75)), Time = 0.09},
+		{CFrame = CFrame.new(0.63, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(70), math.rad(-70)), Time = 0.12}
 	}
 }
 
@@ -440,7 +469,7 @@ run(function()
 			return true
 		end
 
-		if arg == 'others' and plr ~= lplr then
+		if (arg == 'all' or arg == 'others') and plr ~= lplr then
 			return true
 		end
 
@@ -1388,7 +1417,6 @@ run(function()
 					return
 				end
 
-				print(args)
 				if Projectile.Enabled then
 					local calc = prediction.SolveTrajectory(origin, ProjectileSpeed.Value, ProjectileGravity.Value, targetPart.Position, targetPart.Velocity, workspace.Gravity, entity.HipHeight, nil, ProjectileRaycast)
 					if not calc then
@@ -2087,7 +2115,7 @@ run(function()
 					if entitylib.isAlive then
 						if PlatformStanding.Enabled then
 							entitylib.character.Humanoid.PlatformStand = true
-							entitylib.character.RootPart.RotVelocity = Vector3.zero
+							entitylib.character.RootPart.AssemblyAngularVelocity = Vector3.zero
 							entitylib.character.RootPart.CFrame = CFrame.lookAlong(entitylib.character.RootPart.CFrame.Position, gameCamera.CFrame.LookVector)
 						end
 
@@ -2901,21 +2929,23 @@ run(function()
 		Name = 'LongJump',
 		Function = function(callback)
 			if callback then
-				local exempt = tick() + 0.1
+				local enableTime = os.clock() + 0.1
 				LongJump:Clean(runService.PreSimulation:Connect(function(dt)
 					if entitylib.isAlive then
-						if entitylib.character.Humanoid.FloorMaterial ~= Enum.Material.Air then
-							if exempt < tick() and AutoDisable.Enabled then
+						local hum = entitylib.character.Humanoid
+						local root = entitylib.character.RootPart
+	
+						if hum.FloorMaterial ~= Enum.Material.Air then
+							if enableTime < os.clock() and AutoDisable.Enabled then
 								if LongJump.Enabled then
 									LongJump:Toggle()
 								end
 							else
-								entitylib.character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+								hum:ChangeState(Enum.HumanoidStateType.Jumping)
 							end
 						end
 	
-						local root = entitylib.character.RootPart
-						local dir = entitylib.character.Humanoid.MoveDirection * Value.Value
+						local dir = hum.MoveDirection * Value.Value
 						if Mode.Value == 'Velocity' then
 							root.AssemblyLinearVelocity = dir + Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 						elseif Mode.Value == 'Impulse' then
@@ -3234,6 +3264,7 @@ run(function()
 	local AutoJump
 	local AutoJumpCustom
 	local AutoJumpValue
+	local CustomProperties
 	local w, s, a, d = 0, 0, 0, 0
 	
 	Speed = vape.Categories.Blatant:CreateModule({
@@ -3519,15 +3550,23 @@ run(function()
 				SpinBot:Clean(runService.PreSimulation:Connect(function()
 					if entitylib.isAlive then
 						if Mode.Value == 'RotVelocity' then
-							local originalRotVelocity = entitylib.character.RootPart.RotVelocity
+							if entitylib.character.Humanoid.Sit then
+								return
+							end
+	
+							local original = entitylib.character.RootPart.AssemblyAngularVelocity
 							entitylib.character.Humanoid.AutoRotate = false
-							entitylib.character.RootPart.RotVelocity = Vector3.new(XToggle.Enabled and Value.Value or originalRotVelocity.X, YToggle.Enabled and Value.Value or originalRotVelocity.Y, ZToggle.Enabled and Value.Value or originalRotVelocity.Z)
+							entitylib.character.RootPart.AssemblyAngularVelocity = Vector3.new(XToggle.Enabled and Value.Value or original.X, YToggle.Enabled and Value.Value or original.Y, ZToggle.Enabled and Value.Value or original.Z)
 						elseif Mode.Value == 'CFrame' then
-							local val = math.rad((tick() * (20 * Value.Value)) % 360)
+							if entitylib.character.Humanoid.Sit then
+								return
+							end
+	
+							local val = math.rad((os.clock() * (20 * Value.Value)) % 360)
 							local x, y, z = entitylib.character.RootPart.CFrame:ToOrientation()
 							entitylib.character.RootPart.CFrame = CFrame.new(entitylib.character.RootPart.Position) * CFrame.Angles(XToggle.Enabled and val or x, YToggle.Enabled and val or y, ZToggle.Enabled and val or z)
 						elseif AngularVelocity then
-							AngularVelocity.Parent = entitylib.isAlive and entitylib.character.RootPart
+							AngularVelocity.Parent = entitylib.isAlive and not entitylib.character.Humanoid.Sit and entitylib.character.RootPart or nil
 							AngularVelocity.MaxTorque = Vector3.new(XToggle.Enabled and math.huge or 0, YToggle.Enabled and math.huge or 0, ZToggle.Enabled and math.huge or 0)
 							AngularVelocity.AngularVelocity = Vector3.new(Value.Value, Value.Value, Value.Value)
 						end
@@ -3553,6 +3592,7 @@ run(function()
 				AngularVelocity:Destroy()
 				AngularVelocity = nil
 			end
+	
 			AngularVelocity = val == 'BodyMover' and Instance.new('BodyAngularVelocity') or nil
 		end,
 		Tooltip = 'CFrame - Directly adjusts your characters angle\nRotVelocity - Sets the rotation velocity so that you spin\nBodyMover - Uses body movers to edit your rotation velocity'
@@ -3563,12 +3603,16 @@ run(function()
 		Max = 100,
 		Default = 40
 	})
-	XToggle = SpinBot:CreateToggle({Name = 'Spin X'})
+	XToggle = SpinBot:CreateToggle({
+		Name = 'Spin X'
+	})
 	YToggle = SpinBot:CreateToggle({
 		Name = 'Spin Y',
 		Default = true
 	})
-	ZToggle = SpinBot:CreateToggle({Name = 'Spin Z'})
+	ZToggle = SpinBot:CreateToggle({
+		Name = 'Spin Z'
+	})
 end)
 
 run(function()
@@ -3736,9 +3780,6 @@ run(function()
 		Name = 'Timer',
 		Function = function(callback)
 			if callback then
-				setfflag('SimEnableStepPhysics', 'True')
-				setfflag('SimEnableStepPhysicsSelective', 'True')
-	
 				Timer:Clean(runService.RenderStepped:Connect(function(dt)
 					if Value.Value > 1 then
 						runService:Pause()
@@ -3784,7 +3825,7 @@ run(function()
 		arrow.BackgroundTransparency = 1
 		arrow.BorderSizePixel = 0
 		arrow.Visible = false
-		arrow.Image = getcustomasset('exhibition/assets/new/arrowmodule.png')
+		arrow.Image = getvapeasset('exhibition/assets/new/arrow.png')
 		arrow.ImageColor3 = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
 		arrow.Parent = Folder
 		Reference[ent] = arrow
@@ -5938,21 +5979,21 @@ run(function()
 		infoholder.Position = UDim2.fromScale(newside and 1 or 0, 0)
 		infoholder.AnchorPoint = Vector2.new(newside and 1 or 0, 0)
 	end))
-	local sessioninfocorner = Instance.new('UICorner')
-	sessioninfocorner.CornerRadius = UDim.new(0, 5)
-	sessioninfocorner.Parent = infoholder
+	local infocorner = Instance.new('UICorner')
+	infocorner.CornerRadius = UDim.new(0, 5)
+	infocorner.Parent = infoholder
 	infolabel = Instance.new('TextLabel')
-	infolabel.Size = UDim2.new(1, -16, 1, -16)
-	infolabel.Position = UDim2.fromOffset(8, 8)
 	infolabel.BackgroundTransparency = 1
+	infolabel.Font = Enum.Font.Arial
+	infolabel.Position = UDim2.fromOffset(8, 8)
+	infolabel.RichText = true
+	infolabel.Size = UDim2.new(1, -16, 1, -16)
 	infolabel.TextXAlignment = Enum.TextXAlignment.Left
 	infolabel.TextYAlignment = Enum.TextYAlignment.Top
 	infolabel.TextSize = 16
 	infolabel.TextColor3 = Color3.new(1, 1, 1)
 	infolabel.TextStrokeColor3 = Color3.new()
 	infolabel.TextStrokeTransparency = 0.8
-	infolabel.Font = Enum.Font.Arial
-	infolabel.RichText = true
 	infolabel.Parent = infoholder
 	infostroke = Instance.new('UIStroke')
 	infostroke.Enabled = false
@@ -5977,6 +6018,624 @@ run(function()
 	vape.Libraries.sessioninfo:AddItem('Time Played', os.clock(), function(value)
 		return os.date('!%X', math.floor(os.clock() - value))
 	end)
+end)
+
+run(function()
+	--[[
+		Lua OTP Library https://github.com/tilkinsc/LuaOTP/
+		SpotAPI https://github.com/Aran404/SpotAPI
+	
+		MIT License
+	
+		Copyright (c) 2021 Cody Tilkins
+	
+		Permission is hereby granted, free of charge, to any person obtaining a copy
+		of this software and associated documentation files (the "Software"), to deal
+		in the Software without restriction, including without limitation the rights
+		to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+		copies of the Software, and to permit persons to whom the Software is
+		furnished to do so, subject to the following conditions:
+	
+		The above copyright notice and this permission notice shall be included in all
+		copies or substantial portions of the Software.
+	
+		THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+		IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+		FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+		AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+		LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+		OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+		SOFTWARE.
+	]]
+	
+	local Spotify
+	local SpotifyHandler = {Cache = {}}
+	local BorderColor = {}
+	local holder
+	local stroke
+	
+	local function addCorner(parent, radius)
+		local corner = Instance.new('UICorner')
+		corner.CornerRadius = radius or UDim.new(0, 5)
+		corner.Parent = parent
+	
+		return corner
+	end
+	
+	Spotify = vape:CreateOverlay({
+		Name = 'Spotify',
+		Icon = getvapeasset('exhibition/assets/new/spotify.png'),
+		Size = UDim2.fromOffset(16, 16),
+		Position = UDim2.fromOffset(12, 13),
+		Function = function(callback)
+			if callback then
+				Spotify:Clean(task.spawn(function()
+					SpotifyHandler:Start()
+				end))
+			else
+				if SpotifyHandler.Socket then
+					SpotifyHandler.Socket:Close()
+					SpotifyHandler.Socket = nil
+				end
+			end
+		end
+	})
+	Spotify:CreateColorSlider({
+		Name = 'Background Color',
+		DefaultValue = 0,
+		DefaultOpacity = 0.5,
+		Function = function(hue, sat, val, opacity)
+			holder.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
+			holder.BackgroundTransparency = 1 - opacity
+		end
+	})
+	BorderColor = Spotify:CreateColorSlider({
+		Name = 'Border Color',
+		Function = function(hue, sat, val, opacity)
+			stroke.Color = Color3.fromHSV(hue, sat, val)
+			stroke.Transparency = 1 - opacity
+		end,
+		Darker = true,
+		Visible = false
+	})
+	Spotify:CreateToggle({
+		Name = 'Border',
+		Function = function(callback)
+			stroke.Enabled = callback
+			BorderColor.Object.Visible = callback
+		end
+	})
+	
+	holder = Instance.new('Frame')
+	holder.BackgroundColor3 = Color3.new()
+	holder.BackgroundTransparency = 0.5
+	holder.Size = UDim2.fromOffset(180, 55)
+	holder.Parent = Spotify.Children
+	addBlur(holder)
+	addCorner(holder)
+	local title = Instance.new('TextLabel')
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.Arial
+	title.Position = UDim2.fromOffset(6, 6)
+	title.Size = UDim2.new(1, -6, 0, 16)
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextSize = 16
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = holder
+	local artist = Instance.new('TextLabel')
+	artist.BackgroundTransparency = 1
+	artist.Font = Enum.Font.Arial
+	artist.Position = UDim2.fromOffset(7, 24)
+	artist.Size = UDim2.new(1, -7, 0, 14)
+	artist.TextColor3 = Color3.new(0.7, 0.7, 0.7)
+	artist.TextSize = 14
+	artist.TextTruncate = Enum.TextTruncate.AtEnd
+	artist.TextXAlignment = Enum.TextXAlignment.Left
+	artist.Parent = holder
+	local progress = Instance.new('Frame')
+	progress.BackgroundColor3 = Color3.fromRGB(26, 25, 26)
+	progress.Position = UDim2.fromOffset(6, 43)
+	progress.Size = UDim2.new(1, -46, 0, 4)
+	progress.Parent = holder
+	addCorner(progress)
+	local fill = Instance.new('Frame')
+	fill.BackgroundColor3 = Color3.fromHSV(0.46, 0.96, 0.52)
+	fill.Size = UDim2.fromScale(0.4, 1)
+	fill.Parent = progress
+	addCorner(fill)
+	local duration = Instance.new('TextLabel')
+	duration.BackgroundColor3 = Color3.new(1, 1, 1)
+	duration.BackgroundTransparency = 1
+	duration.BorderColor3 = Color3.new()
+	duration.BorderSizePixel = 0
+	duration.Font = Enum.Font.Arial
+	duration.Position = UDim2.new(1, -32, 0, 37)
+	duration.Size = UDim2.fromOffset(40, 13)
+	duration.Text = '0:00'
+	duration.TextColor3 = Color3.fromRGB(170, 170, 170)
+	duration.TextSize = 13
+	duration.TextXAlignment = Enum.TextXAlignment.Left
+	duration.Parent = holder
+	stroke = Instance.new('UIStroke')
+	stroke.Enabled = false
+	stroke.Color = Color3.fromHSV(0.44, 1, 1)
+	stroke.Parent = holder
+	
+	do
+		local function numberToByteString(number)
+			local bytes = {}
+			while number ~= 0 do
+				table.insert(bytes, string.char(bit32.band(number, 0xff)))
+				number = bit32.rshift(number, 8)
+			end
+	
+			return string.rep('\0', math.max(0, 8 - #bytes)) .. table.concat(bytes, ''):reverse()
+		end
+	
+		local function randomHexString()
+			local data = table.create(20)
+			for i = 1, 20 do
+				data[i] = string.format('%02x', math.random() * 255)
+			end
+			return table.concat(data)
+		end
+	
+		local function readURLAndConfig(code)
+			local appCfg = code:find('appServerConfig\" type=\"text\/plain\">')
+			return code:match('(https://[^"\']+/web%-player%.[0-9a-f]+%.js)'), appCfg and httpService:JSONDecode(base64decode(code:sub(appCfg + 35, code:find('<', appCfg + 1) - 1))) or nil
+		end
+	
+		local function readOTPCodes(code)
+			local secret = code:find("{secret:'")
+			if secret then
+				local version = code:find('%,version', secret + 1)
+				local endbracket = code:find('}', version + 1)
+				local otpCode = code:sub(secret + 9, version - 2)
+				local hashedOtp = table.create(#otpCode)
+				for i = 1, #otpCode do
+					hashedOtp[i] = bit32.bxor(string.byte(otpCode:sub(i, i)), (i - 1) % 33 + 9)
+				end
+	
+				return table.concat(hashedOtp, ''), tonumber(code:sub(version + 9, endbracket - 1))
+			end
+		end
+	
+		local function readFetchHash(code)
+			local query = code:find('fetchEntitiesForRecentlyPlayed","query",')
+			local ending = code:find('",null', query)
+			return query and ending and code:sub(query + 41, ending - 1)
+		end
+	
+		local function stringToBytes(str)
+			local bytes = table.create(#str)
+			for i = 1, #str do
+				bytes[i] = string.byte(str:sub(i, i))
+			end
+	
+			return bytes
+		end
+	
+		local function safeRequest(...)
+			local success, req = pcall(request, ...)
+			return success and req or {Success = false, Body = req}
+		end
+	
+		local function generateOTP(input, secret)
+			local hash = base64decode(crypt.hmac(secret, numberToByteString(input), 'sha1'))
+			local offset = bit32.band(string.byte(hash:sub(-1, -1)), 0x0f) + 1
+			local bHash = stringToBytes(hash)
+	
+			local code = bit32.bor(
+				bit32.lshift(bit32.band(bHash[offset], 0x7f), 24),
+				bit32.lshift(bit32.band(bHash[offset + 1], 0xff), 16),
+				bit32.lshift(bit32.band(bHash[offset + 2], 0xff), 8),
+				bit32.lshift(bit32.band(bHash[offset + 3], 0xff), 0)
+			)
+	
+			local str_code = tostring(math.floor(code % (10 ^ 6)))
+			while #str_code < 6 do
+				str_code = '0' .. str_code
+			end
+	
+			return str_code
+		end
+	
+		function SpotifyHandler:Callback(data)
+			if data.player_state then
+				local currentTime = (data.timestamp / 1000)
+				local posAsTime = tonumber(data.player_state.position_as_of_timestamp) / 1000
+				local diff = currentTime - (tonumber(data.player_state.timestamp) / 1000)
+				self.playPosition = posAsTime + (data.player_state.is_paused and 0 or diff)
+				self.playRate = data.player_state.playback_speed
+				self.playDuration = tonumber(data.player_state.duration) / 1000
+	
+				if data.player_state.track then
+					self:RequestCache(data.player_state.track.uri)
+					self.track = data.player_state.track.uri
+					title.Text = data.player_state.track.metadata.title
+					artist.Text = table.concat(self.Cache[self.track].Artists, ', ')
+				end
+			end
+		end
+	
+		function SpotifyHandler:Refresh()
+			local mainPage = safeRequest({
+				Url = 'https://open.spotify.com',
+				Method = 'GET',
+				Headers = self.Headers
+			})
+	
+			if mainPage.Success then
+				local scriptUrl, appCfg = readURLAndConfig(mainPage.Body)
+	
+				if scriptUrl and appCfg then
+					local scriptCode = safeRequest({
+						Url = scriptUrl,
+						Method = 'GET',
+						Headers = self.Headers
+					})
+	
+					if scriptCode.Success then
+						local fetchKey = readFetchHash(scriptCode.Body)
+						local otpCode, version = readOTPCodes(scriptCode.Body)
+	
+						if otpCode and version then
+							local localKey = generateOTP(os.time() // 30, otpCode)
+							local serverKey = generateOTP(appCfg.serverTime // 30, otpCode)
+							local authData = safeRequest({
+								Url = 'https://open.spotify.com/api/token?reason=init&productType=web-player&totp='..localKey..'&totpServer='..serverKey..'&totpVer='..version,
+								Method = 'GET',
+								Headers = self.Headers
+							})
+	
+							if authData.Success then
+								authData = httpService:JSONDecode(authData.Body)
+	
+								return {
+									clientId = authData.clientId,
+									clientVersion = appCfg.clientVersion,
+									correlationId = appCfg.correlationId,
+									fetchKey = fetchKey,
+									accessToken = authData.accessToken,
+									expireTime = authData.accessTokenExpirationTimestampMs / 1000
+								}
+							else
+								error('Failed to get auth data: '..authData.Body)
+							end
+						else
+							error('Failed to get OTP codes')
+						end
+					else
+						error('Failed to get script data: '..scriptCode.Body)
+					end
+				else
+					error('Failed to get script url or app config.')
+				end
+			else
+				error('Failed to get main page: '..mainPage.Body)
+			end
+		end
+	
+		function SpotifyHandler:GetSession()
+			local sessionData = safeRequest({
+				Url = 'https://clienttoken.spotify.com/v1/clienttoken',
+				Method = 'POST',
+				Headers = {
+					Accept = 'application/json',
+					['Content-Type'] = 'application/json',
+					Origin = 'https://open.spotify.com',
+					Referer = 'https://open.spotify.com/',
+					['User-Agent'] = self.Headers['User-Agent']
+				},
+				Body = httpService:JSONEncode({
+					client_data = {
+						client_id = self.Data.clientId,
+						client_version = self.Data.clientVersion,
+						js_sdk_data = {
+							device_brand = 'unknown',
+							device_id = self.Data.correlationId,
+							device_model = 'unknown',
+							device_type = 'computer',
+							os = 'windows',
+							os_version = 'NT 10.0'
+						}
+					}
+				})
+			})
+	
+			if sessionData.Success then
+				sessionData = httpService:JSONDecode(sessionData.Body)
+				return sessionData.granted_token.token
+			else
+				error('Failed to get device session: '..sessionData.Body)
+			end
+		end
+	
+		function SpotifyHandler:RequestCache(id)
+			if not self.Cache[id] then
+				self.Cache[id] = {Artists = {'None'}}
+	
+				if self.Data.fetchKey and not id:find('spotify:local') then
+					task.spawn(function()
+						local dataRequest = safeRequest({
+							Url = 'https://api-partner.spotify.com/pathfinder/v2/query',
+							Method = 'POST',
+							Headers = {
+								Accept = 'application/json',
+								Authorization = 'Bearer '..self.Data.accessToken,
+								['Content-Type'] = 'application/json',
+								['client-token'] = self.clientToken,
+								Origin = 'https://open.spotify.com',
+								Referer = 'https://open.spotify.com/',
+								['User-Agent'] = self.Headers['User-Agent']
+							},
+							Body = httpService:JSONEncode({
+								extensions = {
+									persistedQuery = {
+										sha256Hash = self.Data.fetchKey,
+										version = 1
+									}
+								},
+								variables = {
+									uris = {id}
+								},
+								operationName = 'fetchEntitiesForRecentlyPlayed'
+							})
+						})
+	
+						if dataRequest.Success then
+							local data = httpService:JSONDecode(dataRequest.Body)
+							local track = data.data.lookup[1]
+	
+							if track and track.data then
+								table.clear(self.Cache[id].Artists)
+	
+								if track.data.__typename == 'Track' then
+									for _, artist in track.data.artists.items do
+										table.insert(self.Cache[id].Artists, artist.profile.name)
+									end
+								elseif track.data.__typename == 'Episode' then
+									table.insert(self.Cache[id].Artists, track.data.podcastV2.data.publisher.name)
+								end
+	
+								if self.track == id then
+									artist.Text = table.concat(self.Cache[id].Artists, ', ')
+								end
+							end
+						end
+					end)
+				end
+			end
+		end
+	
+		function SpotifyHandler:RegisterDevice(connectionId)
+			if not self.connectionId then
+				self.connectionId = connectionId
+	
+				local sessionId = randomHexString()
+				local deviceReq = safeRequest({
+					Url = 'https://'..self.Dealer.Client..'/track-playback/v1/devices',
+					Method = 'POST',
+					Headers = {
+						Authorization = 'Bearer '..self.Data.accessToken,
+						['Content-Type'] = 'application/json',
+						['client-token'] = self.clientToken,
+						Origin = 'https://open.spotify.com',
+						Referer = 'https://open.spotify.com/',
+						['User-Agent'] = self.Headers['User-Agent']
+					},
+					Body = httpService:JSONEncode({
+						device = {
+							brand = 'spotify',
+							capabilities = {
+								change_volume = true,
+								enable_play_token = true,
+								supports_file_media_type = true,
+								play_token_lost_behavior = 'pause',
+								disable_connect = false,
+								audio_podcasts = true,
+								video_playback = true,
+								manifest_formats = {
+									'file_ids_mp3',
+									'file_urls_mp3',
+									'manifest_urls_audio_ad',
+									'manifest_ids_video',
+									'file_urls_external',
+									'file_ids_mp4',
+									'file_ids_mp4_dual',
+									'manifest_urls_audio_ad'
+								},
+								supports_preferred_media_type = true,
+								supports_playback_offsets = true,
+								supports_playback_speed = true
+							},
+							device_id = sessionId,
+							device_type = 'computer',
+							metadata = {},
+							model = 'web_player',
+							name = 'Web Player (Firefox)',
+							platform_identifier = 'web_player windows 10;firefox 154.0;desktop',
+							is_group = false,
+							is_public = false,
+							correlation_id = self.Data.correlationId,
+							client_version = 'harmony:4.78.0-f1c77f179'
+						},
+						outro_endcontent_snooping = false,
+						connection_id = self.connectionId,
+						client_version = 'harmony:4.78.0-f1c77f179',
+						volume = 65535
+					}):gsub('"metadata":%[%]', '"metadata":{}')
+				})
+	
+				if deviceReq.Success then
+					local registerReq = safeRequest({
+						Url = 'https://'..self.Dealer.Client..'/connect-state/v1/devices/hobs_'..sessionId,
+						Method = 'PUT',
+						Headers = {
+							Accept = 'application/json',
+							Authorization = 'Bearer '..self.Data.accessToken,
+							['client-token'] = self.clientToken,
+							Origin = 'https://open.spotify.com',
+							Referer = 'https://open.spotify.com/',
+							['x-spotify-connection-id'] = self.connectionId,
+							['User-Agent'] = self.Headers['User-Agent']
+						},
+						Body = httpService:JSONEncode({
+							member_type = 'CONNECT_STATE',
+							device = {
+								device_info = {
+									capabilities = {
+										can_be_player = false,
+										hidden = true,
+										needs_full_player_state = true
+									}
+								}
+							}
+						})
+					})
+	
+					if registerReq.Success then
+						self:Callback(httpService:JSONDecode(registerReq.Body))
+					else
+						notif('Spotify', 'Failed to register device: '..registerReq.Body, 30, 'alert')
+					end
+				else
+					notif('Spotify', 'Failed to register device: '..deviceReq.Body, 30, 'alert')
+				end
+			end
+		end
+	
+		function SpotifyHandler:RegisterSocket()
+			if not self.Dealer then
+				local dealerReq = safeRequest({
+					Url = 'https://apresolve.spotify.com/?type=dealer-g2&type=spclient',
+					Method = 'GET',
+					Headers = {
+						Origin = 'https://open.spotify.com',
+						Referer = 'https://open.spotify.com/',
+						['User-Agent'] = self.Headers['User-Agent']
+					}
+				})
+	
+				if dealerReq.Success then
+					dealerReq = httpService:JSONDecode(dealerReq.Body)
+	
+					if dealerReq['dealer-g2'][1] and dealerReq.spclient[1] then
+						self.Dealer = {
+							Dealer = dealerReq['dealer-g2'][1]:sub(1, dealerReq['dealer-g2'][1]:find(':') - 1),
+							Client = dealerReq.spclient[1]:sub(1, dealerReq.spclient[1]:find(':') - 1)
+						}
+					else
+						notif('Spotify', 'No available dealers', 30, 'alert')
+						return
+					end
+				else
+					notif('Spotify', 'Failed to get dealers: '..dealerReq.Body, 30, 'alert')
+					return
+				end
+			end
+	
+			self.Socket = WebSocket.connect('wss://'..self.Dealer.Dealer..'/?access_token='..self.Data.accessToken)
+			self.syncTime = os.clock() - 6
+	
+			self.Socket.OnMessage:Connect(function(payload)
+				payload = httpService:JSONDecode(payload)
+	
+				if payload.headers and payload.headers['Spotify-Connection-Id'] then
+					self.syncTime = nil
+					self:RegisterDevice(payload.headers['Spotify-Connection-Id'], dealer)
+				elseif payload.payloads and #payload.payloads > 0 then
+					for _, data in payload.payloads do
+						if data.cluster and data.cluster.player_state then
+							self:Callback(data.cluster)
+							break
+						end
+					end
+				elseif payload.type == 'pong' then
+					self.syncTime = nil
+				end
+			end)
+	
+			self.Socket.OnClose:Connect(function()
+				self.connectionId = nil
+				self.syncTime = nil
+				self.Socket = nil
+			end)
+		end
+	
+		function SpotifyHandler:Start()
+			if not isfile('exhibition/profiles/spotify.txt') then
+				notif('Spotify', 'Missing cookie! (dump sp_dc from the browser and write to profiles/spotify.txt)', 30, 'warning')
+				return
+			end
+	
+			self.Headers = {
+				Cookie = 'sp_dc='..readfile('exhibition/profiles/spotify.txt')..';',
+				['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:154.0) Gecko/20100101 Firefox/154.0'
+			}
+	
+			local data = isfile('exhibition/profiles/spotifydata.txt') and httpService:JSONDecode(readfile('exhibition/profiles/spotifydata.txt')) or {expireTime = 0}
+			if data.expireTime > os.time() then
+				self.Data = data
+			else
+				notif('Spotify', 'Authenticating...', 10, 'info')
+	
+				local success
+				success, data = pcall(function()
+					return self:Refresh()
+				end)
+	
+				if success then
+					notif('Spotify', 'Logged in!', 10, 'info')
+					writefile('exhibition/profiles/spotifydata.txt', httpService:JSONEncode(data))
+					self.Data = data
+				else
+					notif('Spotify', data, 10, 'alert')
+					return
+				end
+			end
+	
+			if not self.clientToken then
+				local success, deviceToken = pcall(function()
+					return self:GetSession()
+				end)
+	
+				if success then
+					self.clientToken = deviceToken
+				else
+					notif('Spotify', deviceToken, 10, 'alert')
+					return
+				end
+			end
+	
+			self:RegisterSocket()
+			local pingCooldown = os.clock() + 30
+	
+			repeat
+				local delta = task.wait(0.1)
+	
+				if self.Socket then
+					if self.syncTime and (os.clock() - self.syncTime) > 10 then
+						pingCooldown = os.clock() + 30
+						self.Socket:Close()
+						self.Socket.OnClose:Wait()
+						self:RegisterSocket()
+					elseif pingCooldown < os.clock() then
+						self.Socket:Send('{"type":"ping"}')
+						self.syncTime = os.clock()
+						pingCooldown = os.clock() + 30
+					end
+	
+					if self.playPosition then
+						self.playPosition = math.clamp(self.playPosition + (delta * self.playRate), 0.01, self.playDuration)
+						duration.Text = (self.playPosition // 60)..':'..string.format('%02i', self.playPosition % 60)
+						fill.Size = UDim2.fromScale(self.playPosition / self.playDuration, 1)
+					end
+				end
+			until false
+		end
+	end
 end)
 
 run(function()
@@ -6187,6 +6846,7 @@ run(function()
 	local Color
 	local Scale
 	local Background
+	local Stroke
 	WaypointFolder = Instance.new('Folder')
 	WaypointFolder.Parent = vape.holder
 	
@@ -6194,25 +6854,26 @@ run(function()
 		Name = 'Waypoints',
 		Function = function(callback)
 			if callback then
-				for _, v in List.ListEnabled do
-					local split = v:split('/')
+				for _, data in List.ListEnabled do
+					local split = data:split('/')
 					local tagSize = getfontbounds(removeTags(split[2]), 14 * Scale.Value, FontOption.Value, Vector2.new(100000, 100000))
 					local billboard = Instance.new('BillboardGui')
+					billboard.AlwaysOnTop = true
 					billboard.Size = UDim2.fromOffset(tagSize.X + 8, tagSize.Y + 7)
 					billboard.StudsOffsetWorldSpace = Vector3.new(unpack(split[1]:split(',')))
-					billboard.AlwaysOnTop = true
 					billboard.Parent = WaypointFolder
 					local tag = Instance.new('TextLabel')
 					tag.BackgroundColor3 = Color3.new()
-					tag.BorderSizePixel = 0
-					tag.Visible = true
-					tag.RichText = true
-					tag.FontFace = FontOption.Value
-					tag.TextSize = 14 * Scale.Value
 					tag.BackgroundTransparency = Background.Value
+					tag.BorderSizePixel = 0
+					tag.FontFace = FontOption.Value
+					tag.RichText = true
 					tag.Size = billboard.Size
 					tag.Text = split[2]
 					tag.TextColor3 = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
+					tag.TextSize = 14 * Scale.Value
+					tag.TextStrokeTransparency = Stroke.Value
+					tag.Visible = true
 					tag.Parent = billboard
 				end
 			else
@@ -6233,20 +6894,17 @@ run(function()
 	})
 	List = Waypoints:CreateTextList({
 		Name = 'Points',
-		Placeholder = 'x, y, z/name',
+		Placeholder = '(name) | (x, y, z/name)',
 		Function = function()
 			if Waypoints.Enabled then
 				Waypoints:Toggle()
 				Waypoints:Toggle()
 			end
-		end
-	})
-	Waypoints:CreateButton({
-		Name = 'Add current position',
-		Function = function()
-			if entitylib.isAlive then
+		end,
+		TextFunction = function(text)
+			if not text:find('/') then
 				local pos = entitylib.character.RootPart.Position // 1
-				List:ChangeValue(pos.X..','..pos.Y..','..pos.Z..'/Waypoint '..(#List.List + 1))
+				return pos.X..','..pos.Y..','..pos.Z..'/'..text
 			end
 		end
 	})
@@ -6284,7 +6942,19 @@ run(function()
 		Max = 1,
 		Decimal = 10
 	})
-	
+	Stroke = Waypoints:CreateSlider({
+		Name = 'Stroke Transparency',
+		Function = function()
+			if Waypoints.Enabled then
+				Waypoints:Toggle()
+				Waypoints:Toggle()
+			end
+		end,
+		Default = 1,
+		Min = 0,
+		Max = 1,
+		Decimal = 10
+	})
 end)
 
 run(function()
@@ -6292,32 +6962,33 @@ run(function()
 	local IDBox
 	local Priority
 	local Speed
-	local anim, animobject
+	local NoFetch
+	local track, anim
 	
 	local function playAnimation(char)
-		local animcheck = anim
+		local animcheck = track
 		if animcheck then
-			anim = nil
+			track = nil
 			animcheck:Stop()
 		end
 	
-		local suc, res = pcall(function()
-			anim = char.Humanoid.Animator:LoadAnimation(animobject)
+		local success, result = pcall(function()
+			track = char.Humanoid.Animator:LoadAnimation(anim)
 		end)
 	
-		if suc then
-			local currentanim = anim
-			anim.Priority = Enum.AnimationPriority[Priority.Value]
-			anim:Play()
-			anim:AdjustSpeed(Speed.Value)
+		if success then
+			local currentanim = track
+			track.Priority = Enum.AnimationPriority[Priority.Value]
+			track:Play()
+			track:AdjustSpeed(Speed.Value)
 	
-			AnimationPlayer:Clean(anim.Stopped:Connect(function()
-				if currentanim == anim then
-					anim:Play()
+			AnimationPlayer:Clean(track.Stopped:Connect(function()
+				if currentanim == track then
+					track:Play()
 				end
 			end))
 		else
-			notif('AnimationPlayer', 'failed to load anim : '..(res or 'invalid animation id'), 5, 'warning')
+			notif('AnimationPlayer', 'failed to load anim : '..(result or 'invalid animation id'), 5, 'warning')
 		end
 	end
 	
@@ -6326,21 +6997,25 @@ run(function()
 		Function = function(callback)
 			if callback then
 				local success, id = pcall(function()
+					if NoFetch.Enabled then
+						return
+					end
+	
 					return string.match(game:GetObjects('rbxassetid://'..IDBox.Value)[1].AnimationId, '%?id=(%d+)')
 				end)
 	
-				animobject = Instance.new('Animation')
-				animobject.AnimationId = 'rbxassetid://'..(success and id or IDBox.Value)
+				anim = Instance.new('Animation')
+				anim.AnimationId = 'rbxassetid://'..(success and id or IDBox.Value)
 	
 				if entitylib.isAlive then
 					playAnimation(entitylib.character)
 				end
 	
 				AnimationPlayer:Clean(entitylib.Events.LocalAdded:Connect(playAnimation))
-				AnimationPlayer:Clean(animobject)
+				AnimationPlayer:Clean(anim)
 			else
-				if anim then
-					anim:Stop()
+				if track then
+					track:Stop()
 				end
 			end
 		end,
@@ -6366,21 +7041,26 @@ run(function()
 		Name = 'Priority',
 		List = prio,
 		Function = function(val)
-			if anim then
-				anim.Priority = Enum.AnimationPriority[val]
+			if track then
+				track.Priority = Enum.AnimationPriority[val]
 			end
 		end
 	})
 	Speed = AnimationPlayer:CreateSlider({
 		Name = 'Speed',
 		Function = function(val)
-			if anim then
-				anim:AdjustSpeed(val)
+			if track then
+				track:AdjustSpeed(val)
 			end
 		end,
 		Min = 0.1,
 		Max = 2,
+		Default = 1,
 		Decimal = 10
+	})
+	NoFetch = AnimationPlayer:CreateToggle({
+		Name = 'No Fetch',
+		Tooltip = 'Do not attempt to fetch the asset with GetObjects'
 	})
 end)
 
@@ -6985,6 +7665,7 @@ end)
 
 run(function()
 	local Freecam
+	local Mode
 	local Value
 	local randomkey, module, old = httpService:GenerateGUID(false)
 	
@@ -6992,6 +7673,24 @@ run(function()
 		Name = 'Freecam',
 		Function = function(callback)
 			if callback then
+				if Mode.Value == 'Roblox' then
+					if not lplr.PlayerGui:FindFirstChild('Freecam') then
+						local gui = Instance.new('ScreenGui')
+						gui.ResetOnSpawn = false
+						gui.Name = 'Freecam'
+						gui.Parent = lplr.PlayerGui
+					end
+	
+					local fcScript = coreGui.RobloxGui.Modules.Server.FreeCamera.FreeCamera
+					getrenv().require(fcScript)
+					fcScript:SetAttribute('FreecamEnabled', true)
+	
+					Freecam:Clean(function()
+						fcScript:SetAttribute('FreecamEnabled', false)
+					end)
+					return
+				end
+	
 				repeat
 					task.wait(0.1)
 	
@@ -7046,11 +7745,26 @@ run(function()
 		end,
 		Tooltip = 'Lets you fly and clip through walls freely\nwithout moving your player server-sided.'
 	})
+	Mode = Freecam:CreateDropdown({
+		Name = 'Mode',
+		List = {'Classic', 'Roblox'},
+		Function = function(val)
+			if Freecam.Enabled then
+				Freecam:Toggle()
+				Freecam:Toggle()
+			end
+	
+			if Value then
+				Value.Object.Visible = val == 'Classic'
+			end
+		end
+	})
 	Value = Freecam:CreateSlider({
 		Name = 'Speed',
 		Min = 1,
 		Max = 150,
 		Default = 50,
+		Darker = true,
 		Suffix = function(val)
 			return val == 1 and 'stud' or 'studs'
 		end
@@ -8264,6 +8978,7 @@ end)
 
 run(function()
 	local Ping
+	local Data
 	local label
 	
 	Ping = vape.Legit:CreateModule({
@@ -8271,7 +8986,8 @@ run(function()
 		Function = function(callback)
 			if callback then
 				repeat
-					label.Text = math.floor(tonumber(stats.PerformanceStats.Ping:GetValue()))..' ms'
+					local obj = Data.Enabled and stats.Network.ServerStatsItem['Data Ping'] or stats.PerformanceStats.Ping
+					label.Text = math.floor(tonumber(obj:GetValue()))..' ms'
 					task.wait(1)
 				until not Ping.Enabled
 			end
@@ -8294,6 +9010,10 @@ run(function()
 			label.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
 			label.BackgroundTransparency = 1 - opacity
 		end
+	})
+	Data = Ping:CreateToggle({
+		Name = 'Data Ping',
+		Default = true
 	})
 	label = Instance.new('TextLabel')
 	label.Size = UDim2.new(0, 100, 0, 41)

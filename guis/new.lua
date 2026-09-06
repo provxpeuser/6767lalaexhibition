@@ -1,3 +1,4 @@
+--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 local vape = {
 	ActiveBinds = {},
 	Categories = {},
@@ -17,7 +18,7 @@ local vape = {
 	SettingToggleNotifications = {},
 	ThreadFix = setthreadidentity and true or false,
 	ToggleNotifications = {},
-	Version = 'Exhibition 4.22',
+	Version = '4.22',
 	Windows = {}
 }
 
@@ -26,13 +27,6 @@ local run = function(func)
 end
 local cloneref = cloneref or function(obj)
 	return obj
-end
-local table_clone = table.clone or function(tab)
-	local new = {}
-	for k, v in tab do
-		new[k] = v
-	end
-	return new
 end
 local tweenService = cloneref(game:GetService('TweenService'))
 local inputService = cloneref(game:GetService('UserInputService'))
@@ -209,7 +203,7 @@ do
 			createDownloader(path)
 
 			local success, data = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition'..readfile('exhibition/profiles/commit.txt')..'/'..select(1, path:gsub('exhibition/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/'..select(1, path:gsub('exhibition/', '')), true)
 			end)
 
 			if not success or data == '404: Not Found' then
@@ -835,8 +829,8 @@ function vape:LoadGUI()
 	scarcitybanner.BackgroundTransparency = 1
 	scarcitybanner.FontFace = uipallet.Font
 	scarcitybanner.Position = UDim2.fromScale(0, 0.97)
-	scarcitybanner.Size = UDim2.fromScale(1, 0.02)
-	scarcitybanner.Text = 'The discord link has been fixed, click the discord icon to join.'
+	scarcitybanner.Size = UDim2.fromScale(1, 0.018)
+	scarcitybanner.Text = 'Exhibition 4.24 Newest Version. Thank You 7GrandDad'
 	scarcitybanner.TextColor3 = Color3.new(1, 1, 1)
 	scarcitybanner.TextScaled = true
 	scarcitybanner.TextStrokeTransparency = 0.5
@@ -1085,7 +1079,7 @@ function vape:LoadGUI()
 			if shared.VapeDeveloper then
 				loadstring(readfile('exhibition/loader.lua'), 'loader')()
 			else
-				loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
+				loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
 			end
 		end,
 		Tooltip = 'This will set your profile to the default settings of Vape'
@@ -1104,9 +1098,9 @@ function vape:LoadGUI()
 		Function = function()
 			shared.vapereload = true
 			if shared.VapeDeveloper then
-				loadstring(readfile('exhibition/loader.lua'), 'loader')()
+				loadstring(readfile('exhibition/main.lua'), 'loader')()
 			else
-				loadfile("exhibition/main.lua")()
+				loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
 			end
 		end,
 		Tooltip = 'Reloads vape for debugging purposes'
@@ -1239,7 +1233,7 @@ function vape:LoadGUI()
 				if shared.VapeDeveloper then
 					loadstring(readfile('exhibition/loader.lua'), 'loader')()
 				else
-					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
+					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true))()
 				end
 			end
 		end,
@@ -1345,7 +1339,7 @@ function vape:LoadGUI()
 	vape.GUIColor = vape.Categories.Main.Settings:CreateGUISlider({
 		Name = 'GUI Theme',
 		Function = function(h, s, v)
-			vape:UpdateGUI(h, s, v, true)
+			vape:UpdateGUI()
 		end
 	})
 	
@@ -1381,6 +1375,17 @@ function vape:LoadGUI()
 		local Labels = {}
 		local info = TweenInfo.new(0.3, Enum.EasingStyle.Exponential)
 		
+		local function findValidLabel(labels, index, dir)
+			local label = labels[index + dir]
+			if label then
+				if label.Size ~= UDim2.fromOffset() then
+					return label
+				else
+					return findValidLabel(labels, index + dir, dir)
+				end
+			end
+		end
+		
 		TextGUI = vape:CreateOverlay({
 			Name = 'Text GUI',
 			Icon = getvapeasset('exhibition/assets/new/textgui.png'),
@@ -1415,7 +1420,7 @@ function vape:LoadGUI()
 		ColorSlider = TextGUI:CreateColorSlider({
 			Name = 'Text GUI color',
 			Function = function()
-				vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+				vape:UpdateGUI()
 			end,
 			Darker = true,
 			Visible = false
@@ -1551,7 +1556,7 @@ function vape:LoadGUI()
 			Name = 'Set custom text color',
 			Function = function(enabled)
 				CustomTextColorSlider.Object.Visible = enabled
-				vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+				vape:UpdateGUI()
 			end,
 			Darker = true,
 			Visible = false
@@ -1559,7 +1564,7 @@ function vape:LoadGUI()
 		CustomTextColorSlider = TextGUI:CreateColorSlider({
 			Name = 'Color of custom text',
 			Function = function(afterload)
-				vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+				vape:UpdateGUI()
 			end,
 			Darker = true,
 			Visible = false
@@ -1810,8 +1815,10 @@ function vape:LoadGUI()
 		
 				for index, label in Labels do
 					if label.Color then
-						local top = (not Labels[index - 1] or (Labels[index - 1].Size.X.Offset < label.Size.X.Offset)) and 4 or 0
-						local bottom = (not Labels[index + 1] or (Labels[index + 1].Size.X.Offset < label.Size.X.Offset)) and 4 or 0
+						local topLabel = findValidLabel(Labels, index, -1)
+						local bottomLabel = findValidLabel(Labels, index, 1)
+						local top = (not topLabel or (topLabel.Size.X.Offset < label.Size.X.Offset)) and 4 or 0
+						local bottom = (not bottomLabel or (bottomLabel.Size.X.Offset < label.Size.X.Offset)) and 4 or 0
 		
 						label.Color.Parent.Line.Visible = index ~= 1
 						label.Color.UICorner.TopLeftRadius = isRight and UDim.new() or UDim.new(0, index == 1 and 4 or 0)
@@ -1829,7 +1836,7 @@ function vape:LoadGUI()
 				end
 			end
 		
-			self:UpdateGUI(self.GUIColor.Hue, self.GUIColor.Sat, self.GUIColor.Value, true)
+			self:UpdateGUI()
 		end
 		
 		function TextGUI:UpdateColor(hue, sat, val, default)
@@ -2055,7 +2062,7 @@ function vape:LoadGUI()
 			local entitylib = vape.Libraries
 			if not entitylib then return end
 		
-			local cloned = table_clone(self.Targets)
+			local cloned = table.clone(self.Targets)
 			for index, expire in cloned do
 				if expire < tick() then
 					self.Targets[index] = nil
@@ -2133,7 +2140,7 @@ function vape:LoadGUI()
 	
 	local cursorConnection
 	vape:Clean(clickgui:GetPropertyChangedSignal('Visible'):Connect(function()
-		vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value, true)
+		vape:UpdateGUI()
 	
 		if clickgui.Visible and inputService.MouseEnabled then
 			if cursorConnection then
@@ -2398,10 +2405,22 @@ function vape:Uninject()
 	shared.VapeIndependent = nil
 end
 
-function vape:UpdateGUI(hue, sat, val, default)
-	if vape.Loaded == nil then return end
-	if not default and vape.GUIColor.Rainbow then return end
+local guiUpdate
+function vape:UpdateGUI()
+	if guiUpdate then
+		return
+	end
 
+	guiUpdate = runService.RenderStepped:Once(function()
+		if vape.Loaded ~= nil then
+			vape:UpdateGUIQueue(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		end
+
+		guiUpdate = nil
+	end)
+end
+
+function vape:UpdateGUIQueue(hue, sat, val)
 	if TextGUI.Button.Enabled then
 		TextGUI:UpdateColor(hue, sat, val, default)
 	end
@@ -2632,12 +2651,9 @@ components = {
 			end
 		
 			self.Binding = nil
-			self.Keys = table_clone(keys)
+			self.Keys = table.clone(keys)
 		
 			if mouse then
-				if vape.ThreadFix then
-					setthreadidentity(8)
-				end
 				icon.Image = getvapeasset('exhibition/assets/new/edit.png')
 		
 				if cover then
@@ -2645,18 +2661,12 @@ components = {
 					cover.Size = UDim2.fromOffset(getfontbounds(coverlabel.Text, coverlabel.TextSize, coverlabel.FontFace).X + 20, 40)
 		
 					task.delay(1, function()
-						if vape.ThreadFix then
-							setthreadidentity(8)
-						end
 						cover.Visible = false
 					end)
 				end
 			end
 		
 			if #keys <= 0 then
-				if vape.ThreadFix then
-					setthreadidentity(8)
-				end
 				label.Visible = false
 				icon.Visible = true
 				bind.Size = UDim2.fromOffset(20, 20)
@@ -2666,9 +2676,6 @@ components = {
 					table.remove(vape.ActiveBinds, index)
 				end
 			else
-				if vape.ThreadFix then
-					setthreadidentity(8)
-				end
 				bind.Visible = true
 				label.Visible = true
 				icon.Visible = false
@@ -3459,7 +3466,7 @@ components = {
 			end
 		
 			if not skipGUI then
-				vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+				vape:UpdateGUI()
 			end
 		end
 		
@@ -5636,7 +5643,7 @@ components = {
 		end)
 		
 		window:GetPropertyChangedSignal('Visible'):Connect(function()
-			vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+			vape:UpdateGUI()
 			visibleCheck()
 		end)
 		
@@ -7279,8 +7286,8 @@ components = {
 	TextList = function(props, children, api)
 		local component = {
 			Index = getTableSize(api.Options),
-			List = props.Default and table_clone(props.Default) or {},
-			ListEnabled = props.Default and table_clone(props.Default) or {},
+			List = props.Default and table.clone(props.Default) or {},
+			ListEnabled = props.Default and table.clone(props.Default) or {},
 			Objects = {},
 			Type = 'TextList',
 			Window = {Visible = false}
@@ -7524,7 +7531,7 @@ components = {
 					end
 		
 					items.Text = #self.ListEnabled > 0 and table.concat(self.ListEnabled, ', ') or 'None'
-					props.Function()
+					props.Function(self.List)
 				end)
 		
 				table.insert(self.Objects, obj)
@@ -7553,15 +7560,17 @@ components = {
 		end)
 		
 		add.MouseButton1Click:Connect(function()
-			if not table.find(component.List, textbox.Text) then
-				component:ChangeValue(textbox.Text)
+			local newText = props.TextFunction and props.TextFunction(textbox.Text) or textbox.Text
+			if not table.find(component.List, newText) then
+				component:ChangeValue(newText)
 				textbox.Text = ''
 			end
 		end)
 		
 		textbox.FocusLost:Connect(function(enter)
-			if enter and not table.find(component.List, textbox.Text) then
-				component:ChangeValue(textbox.Text)
+			local newText = props.TextFunction and props.TextFunction(textbox.Text) or textbox.Text
+			if enter and not table.find(component.List, newText) then
+				component:ChangeValue(newText)
 				textbox.Text = ''
 			end
 		end)
@@ -7982,6 +7991,8 @@ vape.Components = setmetatable(components, {
 				end)
 			end
 		end
+
+		rawset(components, index, callback)
 	end
 })
 
