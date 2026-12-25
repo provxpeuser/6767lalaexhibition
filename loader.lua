@@ -10,8 +10,9 @@ end
 
 local function downloadFile(path, func)
 	if not isfile(path) then
+		local commit = isfile('exhibition/profiles/commit.txt') and readfile('exhibition/profiles/commit.txt') or 'main'
 		local suc, res = pcall(function()
-			return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/blob/main/main.lua'..readfile('exhibition/profiles/commit.txt')..'/'..select(1, path:gsub('exhibition/', '')), true)
+			return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..commit..'/'..select(1, path:gsub('exhibition/', '')), true)
 		end)
 		if not suc or res == '404: Not Found' then
 			error(res)
@@ -27,7 +28,8 @@ end
 local function wipeFolder(path)
 	if not isfolder(path) then return end
 	for _, file in listfiles(path) do
-		if file:find('loader') then continue end
+		-- preserve loader and our patched main.lua (and its backup) across commit syncs
+		if file:find('loader') or file:find('main.lua') or file:find('main.backup') then continue end
 		if isfile(file) and select(1, readfile(file):find('--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.')) == 1 then
 			delfile(file)
 		end
@@ -65,8 +67,12 @@ if not shared.VapeDeveloper then
 	writefile('exhibition/profiles/commit.txt', commit)
 end
 
-<<<<<<< HEAD
+-- restore patched main.lua if it was removed or wiped by an older sync
+if not isfile('exhibition/main.lua') and isfile('exhibition/profiles/main.backup.lua') then
+	local ok, backup = pcall(readfile, 'exhibition/profiles/main.backup.lua')
+	if ok and type(backup) == 'string' and #backup > 1000 then
+		pcall(writefile, 'exhibition/main.lua', backup)
+	end
+end
+
 return loadstring(downloadFile('exhibition/main.lua'), 'main')()
-=======
-return loadstring(downloadFile('exhibition/main.lua'), 'main')()
->>>>>>> 9d4633bd9b60f12b978cfe5c27f414721a60d3bb

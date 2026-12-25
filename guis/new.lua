@@ -3326,6 +3326,10 @@ function mainapi:SaveOptions(object, savedoptions)
 end
 
 function mainapi:Uninject()
+	if not shared.VapeReloading then
+		shared.VapeUninjected = true
+		shared.vapereload = nil
+	end
 	mainapi:Save()
 	mainapi.Loaded = nil
 	for _, v in self.Modules do
@@ -3359,7 +3363,6 @@ function mainapi:Uninject()
 	table.clear(mainapi.Libraries)
 	loopClean(mainapi)
 	shared.vape = nil
-	shared.vapereload = nil
 	shared.VapeIndependent = nil
 end
 
@@ -3791,12 +3794,21 @@ mainapi.Categories.Main:CreateDropdown({
 	List = {'rise', 'new', 'old'},
 	Function = function(val, mouse)
 		if mouse then
-			writefile('newvape/profiles/gui.txt', val)
+			writefile('exhibition/profiles/gui.txt', val)
+			mainapi:Save()
 			shared.vapereload = true
-			if shared.VapeDeveloper then
-				loadstring(readfile('newvape/loader.lua'), 'loader')()
-			else
-				loadstring(game:HttpGet('https://raw.githubusercontent.com/7GrandDadPGN/VapeV4ForRoblox/'..readfile('newvape/profiles/commit.txt')..'/loader.lua', true))()
+			shared.VapeReloading = true
+			local ok, err = pcall(function()
+				if isfile('exhibition/loader.lua') then
+					loadstring(readfile('exhibition/loader.lua'), 'loader')()
+				else
+					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true), 'loader')()
+				end
+			end)
+			shared.VapeReloading = nil
+			if not ok then
+				shared.vapereload = nil
+				pcall(function() vape:CreateNotification('Exhibition', 'Failed to reload: '..tostring(err), 10, 'alert') end)
 			end
 		end
 	end
@@ -3820,11 +3832,20 @@ mainapi.RainbowUpdateSpeed = mainapi.Categories.Main:CreateSlider({
 mainapi.Categories.Main:CreateButton({
 	Name = 'Reinject',
 	Function = function()
+		mainapi:Save()
 		shared.vapereload = true
-		if shared.VapeDeveloper then
-			loadstring(readfile('newvape/loader.lua'), 'loader')()
-		else
-			loadstring(game:HttpGet('https://raw.githubusercontent.com/7GrandDadPGN/VapeV4ForRoblox/'..readfile('newvape/profiles/commit.txt')..'/loader.lua', true))()
+		shared.VapeReloading = true
+		local ok, err = pcall(function()
+			if isfile('exhibition/loader.lua') then
+				loadstring(readfile('exhibition/loader.lua'), 'loader')()
+			else
+				loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true), 'loader')()
+			end
+		end)
+		shared.VapeReloading = nil
+		if not ok then
+			shared.vapereload = nil
+			pcall(function() vape:CreateNotification('Exhibition', 'Failed to reinject: '..tostring(err), 10, 'alert') end)
 		end
 	end
 })

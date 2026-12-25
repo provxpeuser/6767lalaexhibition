@@ -1,6 +1,12 @@
 --This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
+--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 repeat task.wait() until game:IsLoaded()
-if shared.vape then shared.vape:Uninject() end
+if shared.vape then
+	shared.VapeReloading = true
+	pcall(function() shared.vape:Uninject() end)
+	shared.VapeReloading = nil
+end
+shared.VapeUninjected = nil
 
 local vape
 local loadstring = function(...)
@@ -10,7 +16,7 @@ local loadstring = function(...)
 	end
 	return res
 end
-local queue_on_teleport = queue_on_teleport or function() end
+local queue_on_teleport = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport) or function() end
 local isfile = isfile or function(file)
 	local suc, res = pcall(function()
 		return readfile(file)
@@ -24,8 +30,9 @@ local playersService = cloneref(game:GetService('Players'))
 
 local function downloadFile(path, func)
 	if not isfile(path) then
+		local commit = isfile('exhibition/profiles/commit.txt') and readfile('exhibition/profiles/commit.txt') or 'main'
 		local suc, res = pcall(function()
-			return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/'..select(1, path:gsub('exhibition/', '')), true)
+			return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..commit..'/'..select(1, path:gsub('exhibition/', '')), true)
 		end)
 		if not suc or res == '404: Not Found' then
 			error(res)
@@ -55,26 +62,55 @@ local function finishLoading()
 		until not vape.Loaded
 	end)
 
-	vape:Clean(playersService.LocalPlayer.OnTeleport:Connect(function(teleportState)
-		if teleportState == Enum.TeleportState.Started and not shared.VapeIndependent then
-			local teleportScript = [[
-				shared.vapereload = true
-				if shared.VapeDeveloper then
-					loadstring(readfile('exhibition/loader.lua'), 'loader')()
-				else
-					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true), 'loader')()
+	local function queueExhibitionTeleport()
+		if shared.VapeIndependent or shared.VapeUninjected or shared.VapeTeleportQueued then return end
+		shared.VapeTeleportQueued = true
+		local commit = isfile('exhibition/profiles/commit.txt') and readfile('exhibition/profiles/commit.txt') or 'main'
+		local teleportScript = [[
+			shared.VapeTeleportQueued = nil
+			if shared.VapeUninjected or shared.VapeIndependent then return end
+			shared.vapereload = true
+			local ok = pcall(function()
+				local loader
+				if isfile('exhibition/loader.lua') then
+					loader = readfile('exhibition/loader.lua')
 				end
-			]]
-			if shared.VapeDeveloper then
-				teleportScript = 'shared.VapeDeveloper = true\n'..teleportScript
+				if not loader then
+					loader = game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..COMMIT..'/loader.lua', true)
+				end
+				loadstring(loader, 'loader')()
+			end)
+			if not ok then
+				pcall(function()
+					local src
+					if isfile('exhibition/main.lua') then
+						src = readfile('exhibition/main.lua')
+					else
+						src = game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..COMMIT..'/main.lua', true)
+					end
+					loadstring(src, 'main')()
+				end)
 			end
-			if shared.VapeCustomProfile then
-				teleportScript = 'shared.VapeCustomProfile = "'..shared.VapeCustomProfile..'"\n'..teleportScript
-			end
-			vape:Save()
-			queue_on_teleport(teleportScript)
+		]]
+		teleportScript = teleportScript:gsub('COMMIT', commit)
+		if shared.VapeDeveloper then
+			teleportScript = 'shared.VapeDeveloper = true\n'..teleportScript
+		end
+		if shared.VapeCustomProfile then
+			teleportScript = 'shared.VapeCustomProfile = "'..shared.VapeCustomProfile..'"\n'..teleportScript
+		end
+		pcall(function() vape:Save() end)
+		pcall(queue_on_teleport, teleportScript)
+	end
+
+	vape:Clean(playersService.LocalPlayer.OnTeleport:Connect(function(teleportState)
+		if teleportState == Enum.TeleportState.Started then
+			queueExhibitionTeleport()
 		end
 	end))
+
+	-- queue immediately as well so teleports triggered by other scripts/games still reload
+	queueExhibitionTeleport()
 
 	if not shared.vapereload then
 		if type(vape.Categories) ~= 'table' then return end
@@ -129,8 +165,9 @@ local function runMain(setStatus)
 			loadstring(readfile('exhibition/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(table.unpack(launchArgs))
 		else
 			if not shared.VapeDeveloper then
+				local commit = isfile('exhibition/profiles/commit.txt') and readfile('exhibition/profiles/commit.txt') or 'main'
 				local suc, res = pcall(function()
-					return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/games/'..game.PlaceId..'.lua', true)
+					return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..commit..'/games/'..game.PlaceId..'.lua', true)
 				end)
 				if suc and res ~= '404: Not Found' then
 					loadstring(downloadFile('exhibition/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(table.unpack(launchArgs))
@@ -138,6 +175,7 @@ local function runMain(setStatus)
 			end
 		end
 		finishLoading()
+		shared.vapereload = nil
 	else
 		vape.Init = finishLoading
 		return vape
