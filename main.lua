@@ -7,6 +7,7 @@ if shared.vape then
 	shared.VapeReloading = nil
 end
 shared.VapeUninjected = nil
+shared.ExhibitionLoadedOnce = true
 
 local vape
 local loadstring = function(...)
@@ -62,13 +63,17 @@ local function finishLoading()
 		until not vape.Loaded
 	end)
 
-	local function queueExhibitionTeleport()
-		if shared.VapeIndependent or shared.VapeUninjected or shared.VapeTeleportQueued then return end
+	local function queueExhibitionTeleport(force)
+		if shared.VapeIndependent or shared.VapeUninjected then return end
+		if not force and shared.VapeTeleportQueued then return end
 		shared.VapeTeleportQueued = true
 		local commit = isfile('exhibition/profiles/commit.txt') and readfile('exhibition/profiles/commit.txt') or 'main'
 		local teleportScript = [[
 			shared.VapeTeleportQueued = nil
 			if shared.VapeUninjected or shared.VapeIndependent then return end
+			local loadKey = game.JobId ~= '' and game.JobId or tostring(game.PlaceId)
+			if shared.VapeAutoloadJob == loadKey then return end
+			shared.VapeAutoloadJob = loadKey
 			shared.vapereload = true
 			local ok = pcall(function()
 				local loader
@@ -105,12 +110,11 @@ local function finishLoading()
 
 	vape:Clean(playersService.LocalPlayer.OnTeleport:Connect(function(teleportState)
 		if teleportState == Enum.TeleportState.Started then
-			queueExhibitionTeleport()
+			-- clear stale guard so a queued script that never ran doesn't block the next teleport
+			shared.VapeTeleportQueued = nil
+			queueExhibitionTeleport(true)
 		end
 	end))
-
-	-- queue immediately as well so teleports triggered by other scripts/games still reload
-	queueExhibitionTeleport()
 
 	if not shared.vapereload then
 		if type(vape.Categories) ~= 'table' then return end
