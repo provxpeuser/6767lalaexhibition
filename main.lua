@@ -1,3 +1,4 @@
+--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 repeat task.wait() until game:IsLoaded()
 if shared.vape then shared.vape:Uninject() end
 
@@ -39,7 +40,14 @@ end
 
 local function finishLoading()
 	vape.Init = nil
-	vape:Load()
+	local loadSuccess, loadError = pcall(function()
+		vape:Load()
+	end)
+	if not loadSuccess then
+		pcall(function()
+			vape:CreateNotification('Vape', 'Failed to load profile: '..tostring(loadError), 10, 'alert')
+		end)
+	end
 	task.spawn(function()
 		repeat
 			vape:Save()
@@ -47,16 +55,14 @@ local function finishLoading()
 		until not vape.Loaded
 	end)
 
-	local teleportedServers
-	vape:Clean(playersService.LocalPlayer.OnTeleport:Connect(function()
-		if (not teleportedServers) and (not shared.VapeIndependent) then
-			teleportedServers = true
+	vape:Clean(playersService.LocalPlayer.OnTeleport:Connect(function(teleportState)
+		if teleportState == Enum.TeleportState.Started and not shared.VapeIndependent then
 			local teleportScript = [[
 				shared.vapereload = true
 				if shared.VapeDeveloper then
-					loadstring(readfile('exhibition/main.lua'), 'main')()
+					loadstring(readfile('exhibition/loader.lua'), 'loader')()
 				else
-					loadfile("exhibition/main.lua")()
+					loadstring(game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/loader.lua', true), 'loader')()
 				end
 			]]
 			if shared.VapeDeveloper then
@@ -71,9 +77,33 @@ local function finishLoading()
 	end))
 
 	if not shared.vapereload then
-		if not vape.Categories then return end
-		if vape.Settings.GUI.Options['GUI bind indicator'].Enabled then
-			vape:CreateNotification('Finished Loading', vape.VapeButton and 'Press the button in the top right to open GUI' or 'Press '..table.concat(vape.GUIBind.Keys, ' + '):upper()..' to open GUI', 5)
+		if type(vape.Categories) ~= 'table' then return end
+
+		local bindIndicator = true
+		local guiSettings = type(vape.Settings) == 'table' and vape.Settings.GUI or nil
+		if type(guiSettings) == 'table' and type(guiSettings.Options) == 'table' then
+			bindIndicator = guiSettings.Options['GUI bind indicator'] and guiSettings.Options['GUI bind indicator'].Enabled ~= false
+		elseif type(vape.Categories.Main) == 'table' and type(vape.Categories.Main.Options) == 'table' then
+			local option = vape.Categories.Main.Options['GUI bind indicator']
+			bindIndicator = option and option.Enabled ~= false or false
+		end
+
+		if bindIndicator then
+			local message = 'GUI loaded successfully'
+			if vape.VapeButton then
+				message = 'Press the button in the top right to open GUI'
+			else
+				local keys = type(vape.Keybind) == 'table' and vape.Keybind or nil
+				if not keys and vape.GUIBind and type(vape.GUIBind.Keys) == 'table' then
+					keys = vape.GUIBind.Keys
+				end
+				if type(keys) == 'table' and #keys > 0 then
+					message = 'Press '..table.concat(keys, ' + '):upper()..' to open GUI'
+				end
+			end
+			pcall(function()
+				vape:CreateNotification('Finished Loading', message, 5)
+			end)
 		end
 	end
 end
@@ -86,25 +116,50 @@ local gui = 'new'--readfile('exhibition/profiles/gui.txt')
 if not isfolder('exhibition/assets/'..gui) then
 	makefolder('exhibition/assets/'..gui)
 end
-vape = loadstring(downloadFile('exhibition/guis/'..gui..'.lua'), 'gui')()
-shared.vape = vape
 
-if not shared.VapeIndependent then
-	loadstring(downloadFile('exhibition/games/universal.lua'), 'universal')()
-	if isfile('exhibition/games/'..game.PlaceId..'.lua') then
-		loadstring(readfile('exhibition/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(...)
-	else
-		if not shared.VapeDeveloper then
-			local suc, res = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/games/'..game.PlaceId..'.lua', true)
-			end)
-			if suc and res ~= '404: Not Found' then
-				loadstring(downloadFile('exhibition/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(...)
+local launchArgs = {...}
+local function runMain(setStatus)
+	if setStatus then setStatus('Starting Exhibition...') end
+	vape = loadstring(downloadFile('exhibition/guis/'..gui..'.lua'), 'gui')()
+	shared.vape = vape
+
+	if not shared.VapeIndependent then
+		loadstring(downloadFile('exhibition/games/universal.lua'), 'universal')()
+		if isfile('exhibition/games/'..game.PlaceId..'.lua') then
+			loadstring(readfile('exhibition/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(table.unpack(launchArgs))
+		else
+			if not shared.VapeDeveloper then
+				local suc, res = pcall(function()
+					return game:HttpGet('https://raw.githubusercontent.com/provxpeuser/6767lalaexhibition/'..readfile('exhibition/profiles/commit.txt')..'/games/'..game.PlaceId..'.lua', true)
+				end)
+				if suc and res ~= '404: Not Found' then
+					loadstring(downloadFile('exhibition/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(table.unpack(launchArgs))
+				end
 			end
 		end
+		finishLoading()
+	else
+		vape.Init = finishLoading
+		return vape
 	end
-	finishLoading()
+end
+
+if not shared.vapereload and not shared.VapeIndependent then
+	local ok, Launcher = pcall(function()
+		return loadstring(downloadFile('exhibition/guis/launcher.lua'), 'launcher')()
+	end)
+	if ok and type(Launcher) == 'table' and type(Launcher.Show) == 'function' then
+		Launcher.Show({
+			Title = 'Exhibition',
+			LaunchText = 'Launch Exhibition',
+			StartingText = 'Starting Exhibition...',
+			OnLaunch = function(ctx)
+				runMain(ctx and ctx.setStatus)
+			end,
+		})
+	else
+		return runMain()
+	end
 else
-	vape.Init = finishLoading
-	return vape
+	return runMain()
 end

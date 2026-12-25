@@ -1,8 +1,8 @@
---This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 --[[
 	Prediction Library
 	Source: https://devforum.roblox.com/t/predict-projectile-ballistics-including-gravity-and-motion/1842434
 	New Solver: https://devforum.roblox.com/t/trajectory-prediction/3350931
+	Improved By Claude : https://claude.ai/
 ]]
 local module = {}
 local eps = 1e-9
@@ -282,16 +282,16 @@ function module.SolveTrajectory(origin, projectileSpeed, gravity, targetPos, tar
 
 		if posRoots[1] then
 			local t = posRoots[1]
-			local d = (h + p*t)/t
-			local e = (j + q*t - l*t*t)/t
-			local f = (k + r*t)/t
+			local d = h + p*t
+			local e = j + q*t - l*t*t
+			local f = k + r*t
 			return origin + Vector3.new(d, e, f)
 		end
 	elseif gravity == 0 then
 		local t = (disp.Magnitude / projectileSpeed)
-		local d = (h + p*t)/t
-		local e = (j + q*t - l*t*t)/t
-		local f = (k + r*t)/t
+		local d = h + p*t
+		local e = j + q*t
+		local f = k + r*t
 		return origin + Vector3.new(d, e, f)
 	end
 end

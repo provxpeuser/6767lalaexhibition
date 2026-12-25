@@ -12,6 +12,64 @@ local entitylib = vape.Libraries.entity
 local sessioninfo = vape.Libraries.sessioninfo
 local bedwars = {}
 
+local vape = shared.vape
+local genv = getgenv()
+local blankFunction = function() end
+local namecallGuard = {
+	block = function() return true end,
+	watch = function() return true end,
+	unwatch = function() end
+}
+local runLoops = {
+	connections = {}
+}
+runLoops.BindToHeartbeat = function(arg1, arg2, arg3)
+	local name, func
+	if type(arg1) == "string" then
+		name = arg1
+		func = arg2
+	else
+		name = arg2
+		func = arg3
+	end
+	if runLoops.connections[name] then
+		runLoops.connections[name]:Disconnect()
+	end
+	runLoops.connections[name] = runService.Heartbeat:Connect(func)
+	return runLoops.connections[name]
+end
+runLoops.UnbindFromHeartbeat = function(arg1, arg2)
+	local name
+	if type(arg1) == "string" then
+		name = arg1
+	else
+		name = arg2
+	end
+	if runLoops.connections[name] then
+		runLoops.connections[name]:Disconnect()
+		runLoops.connections[name] = nil
+	end
+end
+
+-- Ensure bedwars.QueryUtil exists for PingBypass module
+if bedwars and not bedwars.QueryUtil then
+	bedwars.QueryUtil = {
+		setQueryIgnored = function() end
+	}
+end
+
+-- Ensure bedwars.HangGliderController exists for PingBypass module
+if bedwars and not bedwars.HangGliderController then
+	bedwars.HangGliderController = {
+		hangGliderActive = false
+	}
+end
+
+-- Ensure vape.Connections exists for PingBypass module
+if vape and not vape.Connections then
+	vape.Connections = {}
+end
+
 local function notif(...)
 	return vape:CreateNotification(...)
 end
@@ -230,5 +288,124 @@ run(function()
 				Viewmodel:Toggle()
 			end
 		end
+	})
+end)
+
+run(function()
+	local connection = nil
+	local v34 = nil
+	local gravity = nil
+	local seat = replicatedStorage.Assets.Effects.snowball_rider.Handle.Seat
+	local tbl3 = { madium = true, codex = true, sirhurt = true, real = true }
+	local str = identifyexecutor
+
+	if str then
+		str = tostring(({ identifyexecutor() })[1] or ""):lower()
+	end
+
+	str = str or ""
+	local flag = tbl3[str] or str:find("vega", 1, true) ~= nil
+	local fn9
+
+	if flag then
+		fn9 = function()
+			return true
+		end
+	else
+		local isnetworkowner2 = getgenv().isnetworkowner or _G.isnetworkowner
+		fn9 = type(isnetworkowner2) == "function" and isnetworkowner2 or isnetworkowner
+	end
+
+	local v35 = vape.Categories.Blatant:CreateModule({
+		Name = "Stall",
+		Function = function(arg)
+			if connection then
+				connection:Disconnect()
+				connection = nil
+			end
+
+			if arg then
+				connection = runService.PreSimulation:Connect(function()
+					if entitylib.isAlive then
+						local character = entitylib.character
+						local rootPart = character.RootPart
+						local humanoid = character.Humanoid
+
+						if rootPart then
+							if humanoid then
+								if not (humanoid.Health <= 0) then
+									if humanoid.FloorMaterial == Enum.Material.Air then
+										if fn9(rootPart) then
+											if gravity then
+												workspace.Gravity = gravity
+
+												if genv.RealGravity == gravity then
+													genv.RealGravity = nil
+												end
+
+												gravity = nil
+											end
+										else
+											pcall(function()
+												if not flag then
+													replicatesignal(seat.RemoteCreateSeatWeld, humanoid)
+												end
+
+												humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+											end)
+
+											if v34.Enabled then
+												if not gravity then
+													gravity = workspace.Gravity
+												end
+
+												genv.RealGravity = gravity
+												workspace.Gravity = 0
+											end
+										end
+									elseif gravity then
+										workspace.Gravity = gravity
+
+										if genv.RealGravity == gravity then
+											genv.RealGravity = nil
+										end
+
+										gravity = nil
+									end
+
+									return
+								end
+							end
+						end
+
+						return
+					end
+				end)
+			end
+		end,
+		Tooltip = "Makes it so that you can't fall into the void.",
+	})
+
+	v35:Clean(function()
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+
+		if gravity then
+			workspace.Gravity = gravity
+
+			if genv.RealGravity == gravity then
+				genv.RealGravity = nil
+			end
+
+			gravity = nil
+		end
+	end)
+
+	v34 = v35:CreateToggle({
+		Name = "Zero Gravity",
+		Default = false,
+		Tooltip = "Sets workspace.Gravity to 0 while clutching. Restores your original gravity once you regain network ownership.",
 	})
 end)

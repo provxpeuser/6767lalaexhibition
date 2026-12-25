@@ -261,6 +261,18 @@ vape.Libraries.auraanims = {
 		{CFrame = CFrame.new(-0.62, -0.68, -0.07) * CFrame.Angles(math.rad(-167), math.rad(47), math.rad(-1)), Time = 0.03},
 		{CFrame = CFrame.new(-0.56, -0.86, 0.23) * CFrame.Angles(math.rad(-167), math.rad(49), math.rad(-1)), Time = 0.03}
 	},
+	['Old Normal'] = {
+			{CFrame = CFrame.new(0.69, -0.7, 0.6) * CFrame.Angles(math.rad(295), math.rad(55), math.rad(290)), Time = 0.05},
+			{CFrame = CFrame.new(0.69, -0.71, 0.6) * CFrame.Angles(math.rad(200), math.rad(60), math.rad(1)), Time = 0.05}
+		},
+		Slow = {
+			{CFrame = CFrame.new(0.69, -0.7, 0.6) * CFrame.Angles(math.rad(295), math.rad(55), math.rad(290)), Time = 0.15},
+			{CFrame = CFrame.new(0.69, -0.71, 0.6) * CFrame.Angles(math.rad(200), math.rad(60), math.rad(1)), Time = 0.15}
+		},
+		New = {
+			{CFrame = CFrame.new(0.69, -0.57, 1.47) * CFrame.Angles(math.rad(-33), math.rad(57), math.rad(-81)), Time = 0.12},
+			{CFrame = CFrame.new(0.74, -0.57, 0.88) * CFrame.Angles(math.rad(147), math.rad(71), math.rad(53)), Time = 0.12}
+		},
 	Random = {},
 	['Horizontal Spin'] = {
 		{CFrame = CFrame.Angles(math.rad(-10), math.rad(-90), math.rad(-80)), Time = 0.12},
@@ -293,6 +305,13 @@ vape.Libraries.auraanims = {
 		{CFrame = CFrame.new(0.2, 0, -1.3) * CFrame.Angles(math.rad(111), math.rad(111), math.rad(130)), Time = 0.17},
 		{CFrame = CFrame.new(0, -0.2, -1.7) * CFrame.Angles(math.rad(30), math.rad(111), math.rad(190)), Time = 0.17}
 	},
+BlockHit = {
+    {CFrame = CFrame.new(0.69, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(50), math.rad(-90)), Time = 0.04},
+    {CFrame = CFrame.new(0.78, -0.78, 0.38) * CFrame.Angles(math.rad(-20), math.rad(55), math.rad(-85)), Time = 0.04},
+    {CFrame = CFrame.new(0.86, -0.86, 0.25) * CFrame.Angles(math.rad(5), math.rad(65), math.rad(-75)), Time = 0.04},
+    {CFrame = CFrame.new(0.80, -0.80, 0.38) * CFrame.Angles(math.rad(-35), math.rad(58), math.rad(-85)), Time = 0.04},
+    {CFrame = CFrame.new(0.69, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(50), math.rad(-90)), Time = 0.06}
+},
 	AlSploitOld = {
 		{CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(220), math.rad(100), math.rad(100)), Time = 0.25},
 		{CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(0), math.rad(0), math.rad(0)), Time = 0.25}
@@ -300,12 +319,25 @@ vape.Libraries.auraanims = {
 	Neutral = {
 		{CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(0), math.rad(0), math.rad(0)), Time = 0.05}
 	},
-	['PRISMASTRAL'] = {
-		{CFrame = CFrame.new(0.7, -0.7, 0.6) * CFrame.Angles(math.rad(-16), math.rad(60), math.rad(-80)), Time = 0.08},
-		{CFrame = CFrame.new(0.65, -0.58, 0.8) * CFrame.Angles(math.rad(-5), math.rad(55), math.rad(-90)), Time = 0.08},
-		{CFrame = CFrame.new(0.82, -0.88, -0.85) * CFrame.Angles(math.rad(-98), math.rad(60), math.rad(0)), Time = 0.10},
-		{CFrame = CFrame.new(0.95, -1.06, -2.25) * CFrame.Angles(math.rad(-179), math.rad(61), math.rad(80)), Time = 0.14}
-	},
+['PRISMASTRAL'] = {
+	{CFrame = CFrame.new(0.7, -0.7, 0.6) * CFrame.Angles(math.rad(-16), math.rad(60), math.rad(-80)), Time = 0.08},
+	{CFrame = CFrame.new(0.68, -0.64, 0.7) * CFrame.Angles(math.rad(-11), math.rad(58), math.rad(-85)), Time = 0.04},
+	{CFrame = CFrame.new(0.65, -0.58, 0.8) * CFrame.Angles(math.rad(-5), math.rad(55), math.rad(-90)), Time = 0.04},
+	{CFrame = CFrame.new(0.74, -0.73, -0.03) * CFrame.Angles(math.rad(-52), math.rad(58), math.rad(-45)), Time = 0.05},
+	{CFrame = CFrame.new(0.82, -0.88, -0.85) * CFrame.Angles(math.rad(-98), math.rad(60), math.rad(0)), Time = 0.05},
+	{CFrame = CFrame.new(0.89, -0.97, -1.55) * CFrame.Angles(math.rad(-139), math.rad(61), math.rad(40)), Time = 0.07},
+	{CFrame = CFrame.new(0.95, -1.06, -2.25) * CFrame.Angles(math.rad(-179), math.rad(61), math.rad(80)), Time = 0.07}
+},
+Lift = {
+    {CFrame = CFrame.new(0.69, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(50), math.rad(-90)), Time = 0.04},
+    {CFrame = CFrame.new(0.70, -0.58, 0.54) * CFrame.Angles(math.rad(-42), math.rad(50), math.rad(-88)), Time = 0.04},
+    {CFrame = CFrame.new(0.72, -0.43, 0.48) * CFrame.Angles(math.rad(-55), math.rad(51), math.rad(-86)), Time = 0.04},
+    {CFrame = CFrame.new(0.74, -0.32, 0.43) * CFrame.Angles(math.rad(-68), math.rad(52), math.rad(-84)), Time = 0.05},
+    {CFrame = CFrame.new(0.72, -0.40, 0.48) * CFrame.Angles(math.rad(-58), math.rad(51), math.rad(-86)), Time = 0.04},
+    {CFrame = CFrame.new(0.69, -0.55, 0.55) * CFrame.Angles(math.rad(-42), math.rad(50), math.rad(-89)), Time = 0.04},
+    {CFrame = CFrame.new(0.69, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(50), math.rad(-90)), Time = 0.06}
+},
+	
 	['Cat V6'] = {
 		{CFrame = CFrame.new(0.63, -0.70, 0.60) * CFrame.Angles(math.rad(-30), math.rad(25), math.rad(-60)), Time = 0.08},
 		{CFrame = CFrame.new(0.60, -0.65, 0.65) * CFrame.Angles(math.rad(-38), math.rad(38), math.rad(-80)), Time = 0.07},
@@ -391,7 +423,7 @@ run(function()
 		if entity.NPC then return true end
 		if isFriend(entity.Player) then return false end
 		if not select(2, whitelist:get(entity.Player)) then return false end
-		if vape.Settings.Modules.Options['Teams by server'].Enabled then
+		if vape.Settings and vape.Settings.Modules and vape.Settings.Modules.Options and vape.Settings.Modules.Options['Teams by server'] and vape.Settings.Modules.Options['Teams by server'].Enabled then
 			if not lplr.Team then return true end
 			if not entity.Player.Team then return true end
 			if entity.Player.Team ~= lplr.Team then return true end
@@ -402,7 +434,7 @@ run(function()
 
 	entitylib.getEntityColor = function(entity)
 		entity = entity.Player
-		if not (entity and vape.Settings.Modules.Options['Use team color'].Enabled) then return end
+		if not (entity and vape.Settings and vape.Settings.Modules and vape.Settings.Modules.Options and vape.Settings.Modules.Options['Use team color'] and vape.Settings.Modules.Options['Use team color'].Enabled) then return end
 		if isFriend(entity, true) then
 			return Color3.fromHSV(vape.Categories.Friends.Options['Friends color'].Hue, vape.Categories.Friends.Options['Friends color'].Sat, vape.Categories.Friends.Options['Friends color'].Value)
 		end
@@ -524,7 +556,8 @@ run(function()
 	end
 
 	function whitelist:oldchat(func)
-		local msgtable, oldchat = debug.getupvalue(func, 3)
+		local ok, msgtable, oldchat = pcall(debug.getupvalue, func, 3)
+		if not ok then return end
 		if typeof(msgtable) == 'table' and msgtable.CurrentChannel then
 			whitelist.oldchattable = msgtable
 		end
@@ -820,12 +853,13 @@ run(function()
 			end
 
 			if whitelist.textdata ~= whitelist.olddata then
-				if whitelist.data.Announcement.expiretime > os.time() then
-					local targets = whitelist.data.Announcement.targets
+				local announcement = whitelist.data and whitelist.data.Announcement
+				if type(announcement) == 'table' and typeof(announcement.expiretime) == 'number' and announcement.expiretime > os.time() then
+					local targets = type(announcement.targets) == 'string' and announcement.targets or ''
 					targets = targets == 'all' and {tostring(lplr.UserId)} or targets:split(',')
 
-					if table.find(targets, tostring(lplr.UserId)) then
-						whitelist:announce(whitelist.data.Announcement.text)
+					if table.find(targets, tostring(lplr.UserId)) and type(announcement.text) == 'string' then
+						whitelist:announce(announcement.text)
 					end
 				end
 				whitelist.olddata = whitelist.textdata
@@ -839,8 +873,9 @@ run(function()
 				return true
 			end
 
-			if whitelist.data.BlacklistedUsers[tostring(lplr.UserId)] then
-				task.spawn(lplr.kick, lplr, whitelist.data.BlacklistedUsers[tostring(lplr.UserId)])
+			local blacklistedUsers = type(whitelist.data.BlacklistedUsers) == 'table' and whitelist.data.BlacklistedUsers or nil
+			if blacklistedUsers and blacklistedUsers[tostring(lplr.UserId)] then
+				task.spawn(lplr.kick, lplr, blacklistedUsers[tostring(lplr.UserId)])
 				return true
 			end
 		end
@@ -2242,6 +2277,29 @@ run(function()
 		List = {'MoveDirection', 'Direct'},
 		Tooltip = 'MoveDirection - Uses the games input vector for movement\nDirect - Directly calculate our own input vector'
 	})
+
+	if typeof(Fly.CreateBind) ~= 'function' then
+		function Fly:CreateBind(optionsettings)
+			local bind = {Triggered = {}}
+			bind.Triggered.Connect = function(_, callback)
+				local keyNames = optionsettings.Default or {}
+				local began = inputService.InputBegan:Connect(function(input, processed)
+					if processed then return end
+					for _, keyName in keyNames do
+						if input.KeyCode.Name == keyName then callback(true) end
+					end
+				end)
+				local ended = inputService.InputEnded:Connect(function(input)
+					for _, keyName in keyNames do
+						if input.KeyCode.Name == keyName then callback(false) end
+					end
+				end)
+				return {Disconnect = function() began:Disconnect(); ended:Disconnect() end}
+			end
+			return bind
+		end
+	end
+
 	UpKey = Fly:CreateBind({
 		Name = 'Up Key',
 		Default = {'Space'},
@@ -4152,524 +4210,342 @@ run(function()
 	})
 end)
 
+--[[
+	ESP (Rise style)
+	Modeled on Rise's 2D ESP:
+	  * Box: "Normal" (full box) or "CS" (corner brackets), black outline, theme gradient line
+	  * Health bar on the left: Health / Standard / Gradient
+	  * Optional armor bar under the box
+	  * Optional glow
+	Everything is drawn with GUI frames (no Drawing library needed) so the gradients work.
+	The box colors follow the GUI theme and animate with it.
+]]
 run(function()
 	local ESP
 	local Targets
-	local Color
-	local Method
-	local BoundingBox
-	local Filled
-	local HealthBar
-	local Name
-	local DisplayName
-	local Background
+	local BoxMode
+	local HealthMode
+	local ArmorBar
+	local Glow
 	local Teammates
 	local Distance
 	local DistanceLimit
 	local Reference = {}
-	local methodused
-	
-	local function ESPWorldToViewport(pos)
-		local newpos = gameCamera:WorldToViewportPoint(gameCamera.CFrame:pointToWorldSpace(gameCamera.CFrame:PointToObjectSpace(pos)))
-		return Vector2.new(newpos.X, newpos.Y)
+	local Folder = Instance.new('Folder')
+	Folder.Parent = vape.gui
+
+	local LINE = 1 -- thickness of the colored line
+	local OUTLINE_COLOR = Color3.new()
+
+	local function getPallet()
+		return vape.Libraries and vape.Libraries.uipallet
 	end
-	
-	local ESPAdded = {
-		Drawing2D = function(ent)
-			if not Targets.Players.Enabled and ent.Player then return end
-			if not Targets.NPCs.Enabled and ent.NPC then return end
-			if Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
+
+	-- the two animated theme colors Rise uses for the box gradient
+	local function boxColors()
+		if vape.RiseColor then
+			return vape:RiseColor(Vector2.new(0, 0)), vape:RiseColor(Vector2.new(0, 500))
+		end
+		local pallet = getPallet()
+		if pallet then
+			return pallet.MainColor, pallet.SecondaryColor
+		end
+		return Color3.fromRGB(71, 148, 253), Color3.fromRGB(71, 253, 160)
+	end
+
+	local function themePair()
+		local pallet = getPallet()
+		if pallet then
+			return pallet.MainColor, pallet.SecondaryColor
+		end
+		return Color3.fromRGB(71, 148, 253), Color3.fromRGB(71, 253, 160)
+	end
+
+	local function newFrame(parent, color, transparency)
+		local frame = Instance.new('Frame')
+		frame.BorderSizePixel = 0
+		frame.BackgroundColor3 = color
+		frame.BackgroundTransparency = transparency or 0
+		frame.Parent = parent
+		return frame
+	end
+
+	local function armorFraction(ent)
+		if not ent.Player then return 0 end
+		local ok, fraction = pcall(function()
+			local inventory = store.inventories[ent.Player]
+			if not inventory then return 0 end
+			local pieces = 0
+			for i = 4, 6 do
+				local item = inventory.armor[i]
+				if item and item ~= 'empty' and item.itemType and item.itemType ~= '' then
+					pieces += 1
+				end
+			end
+			return pieces / 3
+		end)
+		return ok and fraction or 0
+	end
+
+	local function restart()
+		if ESP.Enabled then
+			ESP:Toggle()
+			ESP:Toggle()
+		end
+	end
+
+	local function Add(ent)
+		if not Targets.Players.Enabled and ent.Player then return end
+		if not Targets.NPCs.Enabled and ent.NPC then return end
+		if Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
+		if vape.ThreadFix then
+			setthreadidentity(8)
+		end
+
+		local esp = {Segments = {}}
+		local container = Instance.new('Frame')
+		container.Name = ent.Player and ent.Player.Name or ent.Character.Name
+		container.Size = UDim2.fromScale(1, 1)
+		container.BackgroundTransparency = 1
+		container.Visible = false
+		container.Parent = Folder
+		esp.Container = container
+
+		if Glow.Enabled then
+			local halo = Instance.new('Frame')
+			halo.Name = 'Glow'
+			halo.BackgroundTransparency = 1
+			halo.Parent = container
+			local stroke = Instance.new('UIStroke')
+			stroke.Thickness = 3
+			stroke.Transparency = 0.7
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Parent = halo
+			esp.Halo = halo
+			esp.HaloStroke = stroke
+		end
+
+		-- box pieces: 4 edges for Normal, 8 corner pieces for CS
+		local mode = BoxMode.Value
+		esp.Mode = mode
+		local count = mode == 'Normal' and 4 or mode == 'CS' and 8 or 0
+		for i = 1, count do
+			local outline = newFrame(container, OUTLINE_COLOR, 0.2)
+			outline.Name = 'Outline'
+			local line = newFrame(container, Color3.new(1, 1, 1), 0)
+			line.Name = 'Line'
+			local gradient = Instance.new('UIGradient')
+			gradient.Parent = line
+			-- Normal: horizontal edges on 1 and 2, vertical on 3 and 4; CS alternates horizontal / vertical
+			local vertical
+			if mode == 'Normal' then
+				vertical = i > 2
+			else
+				vertical = i % 2 == 0
+			end
+			gradient.Rotation = vertical and 90 or 0
+			esp.Segments[i] = {Outline = outline, Line = line, Gradient = gradient}
+		end
+
+		if HealthMode.Value ~= 'None' then
+			esp.HealthBG = newFrame(container, Color3.new(), 0.3)
+			esp.HealthBG.Name = 'HealthBar'
+			esp.HealthFill = newFrame(esp.HealthBG, Color3.new(1, 1, 1), 0)
+			esp.HealthFill.Name = 'HealthFill'
+			esp.HealthGradient = Instance.new('UIGradient')
+			esp.HealthGradient.Rotation = 90
+			esp.HealthGradient.Enabled = false
+			esp.HealthGradient.Parent = esp.HealthFill
+		end
+
+		if ArmorBar.Enabled then
+			esp.ArmorBG = newFrame(container, Color3.new(), 0.3)
+			esp.ArmorBG.Name = 'ArmorBar'
+			esp.ArmorFill = newFrame(esp.ArmorBG, Color3.new(1, 1, 1), 0)
+			esp.ArmorFill.Name = 'ArmorFill'
+			esp.ArmorGradient = Instance.new('UIGradient')
+			esp.ArmorGradient.Parent = esp.ArmorFill
+		end
+
+		Reference[ent] = esp
+	end
+
+	local function Remove(ent)
+		local esp = Reference[ent]
+		if esp then
 			if vape.ThreadFix then
 				setthreadidentity(8)
 			end
-			local EntityESP = {}
-			EntityESP.Main = Drawing.new('Square')
-			EntityESP.Main.Transparency = BoundingBox.Enabled and 1 or 0
-			EntityESP.Main.ZIndex = 2
-			EntityESP.Main.Filled = false
-			EntityESP.Main.Thickness = 1
-			EntityESP.Main.Color = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-	
-			if BoundingBox.Enabled then
-				EntityESP.Border = Drawing.new('Square')
-				EntityESP.Border.Transparency = 0.35
-				EntityESP.Border.ZIndex = 1
-				EntityESP.Border.Thickness = 1
-				EntityESP.Border.Filled = false
-				EntityESP.Border.Color = Color3.new()
-				EntityESP.Border2 = Drawing.new('Square')
-				EntityESP.Border2.Transparency = 0.35
-				EntityESP.Border2.ZIndex = 1
-				EntityESP.Border2.Thickness = 1
-				EntityESP.Border2.Filled = Filled.Enabled
-				EntityESP.Border2.Color = Color3.new()
-			end
-	
-			if HealthBar.Enabled then
-				EntityESP.HealthLine = Drawing.new('Line')
-				EntityESP.HealthLine.Thickness = 1
-				EntityESP.HealthLine.ZIndex = 2
-				EntityESP.HealthLine.Color = Color3.fromHSV(math.clamp(ent.Health / ent.MaxHealth, 0, 1) / 2.5, 0.89, 0.75)
-				EntityESP.HealthBorder = Drawing.new('Line')
-				EntityESP.HealthBorder.Thickness = 3
-				EntityESP.HealthBorder.Transparency = 0.35
-				EntityESP.HealthBorder.ZIndex = 1
-				EntityESP.HealthBorder.Color = Color3.new()
-			end
-			
-			if Name.Enabled then
-				if Background.Enabled then
-					EntityESP.TextBKG = Drawing.new('Square')
-					EntityESP.TextBKG.Transparency = 0.35
-					EntityESP.TextBKG.ZIndex = 0
-					EntityESP.TextBKG.Thickness = 1
-					EntityESP.TextBKG.Filled = true
-					EntityESP.TextBKG.Color = Color3.new()
-				end
-				EntityESP.Drop = Drawing.new('Text')
-				EntityESP.Drop.Color = Color3.new()
-				EntityESP.Drop.Text = ent.Player and whitelist:tag(ent.Player, true)..(DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or ent.Character.Name
-				EntityESP.Drop.ZIndex = 1
-				EntityESP.Drop.Center = true
-				EntityESP.Drop.Size = 20
-				EntityESP.Text = Drawing.new('Text')
-				EntityESP.Text.Text = EntityESP.Drop.Text
-				EntityESP.Text.ZIndex = 2
-				EntityESP.Text.Color = EntityESP.Main.Color
-				EntityESP.Text.Center = true
-				EntityESP.Text.Size = 20
-			end
-			Reference[ent] = EntityESP
-		end,
-		Drawing3D = function(ent)
-			if not Targets.Players.Enabled and ent.Player then return end
-			if not Targets.NPCs.Enabled and ent.NPC then return end
-			if Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
-			if vape.ThreadFix then
-				setthreadidentity(8)
-			end
-			local EntityESP = {}
-			EntityESP.Line1 = Drawing.new('Line')
-			EntityESP.Line2 = Drawing.new('Line')
-			EntityESP.Line3 = Drawing.new('Line')
-			EntityESP.Line4 = Drawing.new('Line')
-			EntityESP.Line5 = Drawing.new('Line')
-			EntityESP.Line6 = Drawing.new('Line')
-			EntityESP.Line7 = Drawing.new('Line')
-			EntityESP.Line8 = Drawing.new('Line')
-			EntityESP.Line9 = Drawing.new('Line')
-			EntityESP.Line10 = Drawing.new('Line')
-			EntityESP.Line11 = Drawing.new('Line')
-			EntityESP.Line12 = Drawing.new('Line')
-	
-			local color = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-			for _, v in EntityESP do
-				v.Thickness = 1
-				v.Color = color
-			end
-	
-			Reference[ent] = EntityESP
-		end,
-		DrawingSkeleton = function(ent)
-			if not Targets.Players.Enabled and ent.Player then return end
-			if not Targets.NPCs.Enabled and ent.NPC then return end
-			if Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
-			if vape.ThreadFix then
-				setthreadidentity(8)
-			end
-			local EntityESP = {}
-			EntityESP.Head = Drawing.new('Line')
-			EntityESP.HeadFacing = Drawing.new('Line')
-			EntityESP.Torso = Drawing.new('Line')
-			EntityESP.UpperTorso = Drawing.new('Line')
-			EntityESP.LowerTorso = Drawing.new('Line')
-			EntityESP.LeftArm = Drawing.new('Line')
-			EntityESP.RightArm = Drawing.new('Line')
-			EntityESP.LeftLeg = Drawing.new('Line')
-			EntityESP.RightLeg = Drawing.new('Line')
-	
-			local color = entitylib.getEntityColor(ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-			for _, v in EntityESP do
-				v.Thickness = 2
-				v.Color = color
-			end
-	
-			Reference[ent] = EntityESP
+			Reference[ent] = nil
+			esp.Container:Destroy()
 		end
-	}
-	
-	local ESPRemoved = {
-		Drawing2D = function(ent)
-			local EntityESP = Reference[ent]
-			if EntityESP then
-				if vape.ThreadFix then
-					setthreadidentity(8)
+	end
+
+	local function place(frame, x, y, w, h)
+		frame.Position = UDim2.fromOffset(x, y)
+		frame.Size = UDim2.fromOffset(w, h)
+	end
+
+	local function Loop()
+		local c1, c2 = boxColors()
+		local main, second = themePair()
+		local boxSequence = ColorSequence.new(c1, c2)
+		local solidSequence = ColorSequence.new(c2)
+		local alive = entitylib.isAlive
+		local localPosition = alive and entitylib.character.RootPart.Position
+		local look = gameCamera.CFrame.LookVector
+
+		for ent, esp in Reference do
+			if Distance.Enabled then
+				local distance = alive and (localPosition - ent.RootPart.Position).Magnitude or math.huge
+				if distance < DistanceLimit.ValueMin or distance > DistanceLimit.ValueMax then
+					esp.Container.Visible = false
+					continue
 				end
-				Reference[ent] = nil
-				for _, v in EntityESP do
-					pcall(function()
-						v.Visible = false
-						v:Remove()
-					end)
+			end
+
+			local rootPos, rootVis = gameCamera:WorldToViewportPoint(ent.RootPart.Position)
+			esp.Container.Visible = rootVis
+			if not rootVis then continue end
+
+			local rootCFrame = CFrame.lookAlong(ent.RootPart.Position, look)
+			local topPos = gameCamera:WorldToViewportPoint((rootCFrame * CFrame.new(2, ent.HipHeight, 0)).Position)
+			local bottomPos = gameCamera:WorldToViewportPoint((rootCFrame * CFrame.new(-2, -ent.HipHeight - 1, 0)).Position)
+			local w = math.floor(math.abs(topPos.X - bottomPos.X))
+			local h = math.floor(math.abs(topPos.Y - bottomPos.Y))
+			local x = math.floor(rootPos.X - w / 2)
+			local y = math.floor(rootPos.Y - h / 2)
+			if w < 4 or h < 4 then
+				esp.Container.Visible = false
+				continue
+			end
+
+			-- box
+			local segments = esp.Segments
+			if esp.Mode == 'Normal' then
+				local rects = {
+					{x, y, w, LINE}, -- top
+					{x, y + h - LINE, w, LINE}, -- bottom
+					{x, y, LINE, h}, -- left
+					{x + w - LINE, y, LINE, h} -- right
+				}
+				for i, rect in rects do
+					local seg = segments[i]
+					place(seg.Line, rect[1], rect[2], rect[3], rect[4])
+					place(seg.Outline, rect[1] - 1, rect[2] - 1, rect[3] + 2, rect[4] + 2)
+					seg.Gradient.Color = boxSequence
 				end
+			elseif esp.Mode == 'CS' then
+				local lw = math.max(math.floor(w / 4), 3)
+				local lh = math.max(math.floor(h / 4), 3)
+				local rects = {
+					{x, y, lw, LINE}, {x, y, LINE, lh}, -- top left
+					{x + w - lw, y, lw, LINE}, {x + w - LINE, y, LINE, lh}, -- top right
+					{x, y + h - LINE, lw, LINE}, {x, y + h - lh, LINE, lh}, -- bottom left
+					{x + w - lw, y + h - LINE, lw, LINE}, {x + w - LINE, y + h - lh, LINE, lh} -- bottom right
+				}
+				for i, rect in rects do
+					local seg = segments[i]
+					place(seg.Line, rect[1], rect[2], rect[3], rect[4])
+					place(seg.Outline, rect[1] - 1, rect[2] - 1, rect[3] + 2, rect[4] + 2)
+					seg.Gradient.Color = solidSequence
+				end
+			end
+
+			if esp.Halo then
+				place(esp.Halo, x - 3, y - 3, w + 6, h + 6)
+				esp.HaloStroke.Color = c1
+			end
+
+			-- health bar on the left
+			if esp.HealthBG then
+				local percent = math.clamp(ent.Health / ent.MaxHealth, 0, 1)
+				local barx = x - 8
+				place(esp.HealthBG, barx, y - 1, 5, h + 2)
+				local fillheight = math.floor((h) * percent)
+				esp.HealthFill.Position = UDim2.fromOffset(1, 1 + (h - fillheight))
+				esp.HealthFill.Size = UDim2.fromOffset(3, fillheight)
+				esp.HealthFill.Visible = ent.Health > 0
+
+				local mode = HealthMode.Value
+				if mode == 'Health' then
+					esp.HealthGradient.Enabled = false
+					esp.HealthFill.BackgroundColor3 = Color3.fromHSV(percent / 3, 1, 1)
+				elseif mode == 'Standard' then
+					esp.HealthGradient.Enabled = false
+					esp.HealthFill.BackgroundColor3 = c1
+				else
+					esp.HealthGradient.Enabled = true
+					esp.HealthFill.BackgroundColor3 = Color3.new(1, 1, 1)
+					esp.HealthGradient.Color = ColorSequence.new(main:Lerp(second, percent), second)
+				end
+			end
+
+			-- armor bar under the box
+			if esp.ArmorBG then
+				local fraction = armorFraction(ent)
+				esp.ArmorBG.Visible = fraction > 0
+				place(esp.ArmorBG, x - 1, y + h + 3, w + 2, 5)
+				esp.ArmorFill.Position = UDim2.fromOffset(1, 1)
+				esp.ArmorFill.Size = UDim2.fromOffset(math.floor(w * fraction), 3)
+				esp.ArmorGradient.Color = ColorSequence.new(main, main:Lerp(second, fraction))
 			end
 		end
-	}
-	ESPRemoved.Drawing3D = ESPRemoved.Drawing2D
-	ESPRemoved.DrawingSkeleton = ESPRemoved.Drawing2D
-	
-	local ESPUpdated = {
-		Drawing2D = function(ent)
-			local EntityESP = Reference[ent]
-			if EntityESP then
-				if vape.ThreadFix then
-					setthreadidentity(8)
-				end
-				
-				if EntityESP.HealthLine then
-					EntityESP.HealthLine.Color = Color3.fromHSV(math.clamp(ent.Health / ent.MaxHealth, 0, 1) / 2.5, 0.89, 0.75)
-				end
-	
-				if EntityESP.Text then
-					EntityESP.Text.Text = ent.Player and whitelist:tag(ent.Player, true)..(DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or ent.Character.Name
-					EntityESP.Drop.Text = EntityESP.Text.Text
-				end
-			end
-		end
-	}
-	
-	local ColorFunc = {
-		Drawing2D = function(hue, sat, val)
-			local color = Color3.fromHSV(hue, sat, val)
-			for i, v in Reference do
-				v.Main.Color = entitylib.getEntityColor(i) or color
-				if v.Text then
-					v.Text.Color = v.Main.Color
-				end
-			end
-		end,
-		Drawing3D = function(hue, sat, val)
-			local color = Color3.fromHSV(hue, sat, val)
-			for i, v in Reference do
-				local playercolor = entitylib.getEntityColor(i) or color
-				for _, v2 in v do
-					v2.Color = playercolor
-				end
-			end
-		end
-	}
-	ColorFunc.DrawingSkeleton = ColorFunc.Drawing3D
-	
-	local ESPLoop = {
-		Drawing2D = function()
-			for ent, EntityESP in Reference do
-				if Distance.Enabled then
-					local distance = entitylib.isAlive and (entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude or math.huge
-					if distance < DistanceLimit.ValueMin or distance > DistanceLimit.ValueMax then
-						for _, obj in EntityESP do
-							obj.Visible = false
-						end
-						continue
-					end
-				end
-	
-				local rootPos, rootVis = gameCamera:WorldToViewportPoint(ent.RootPart.Position)
-				for _, obj in EntityESP do
-					obj.Visible = rootVis
-				end
-				if not rootVis then continue end
-	
-				local topPos = gameCamera:WorldToViewportPoint((CFrame.lookAlong(ent.RootPart.Position, gameCamera.CFrame.LookVector) * CFrame.new(2, ent.HipHeight, 0)).p)
-				local bottomPos = gameCamera:WorldToViewportPoint((CFrame.lookAlong(ent.RootPart.Position, gameCamera.CFrame.LookVector) * CFrame.new(-2, -ent.HipHeight - 1, 0)).p)
-				local sizex, sizey = topPos.X - bottomPos.X, topPos.Y - bottomPos.Y
-				local posx, posy = (rootPos.X - sizex / 2),  ((rootPos.Y - sizey / 2))
-				EntityESP.Main.Position = Vector2.new(posx, posy) // 1
-				EntityESP.Main.Size = Vector2.new(sizex, sizey) // 1
-				if EntityESP.Border then
-					EntityESP.Border.Position = Vector2.new(posx - 1, posy + 1) // 1
-					EntityESP.Border.Size = Vector2.new(sizex + 2, sizey - 2) // 1
-					EntityESP.Border2.Position = Vector2.new(posx + 1, posy - 1) // 1
-					EntityESP.Border2.Size = Vector2.new(sizex - 2, sizey + 2) // 1
-				end
-	
-				if EntityESP.HealthLine then
-					local healthposy = sizey * math.clamp(ent.Health / ent.MaxHealth, 0, 1)
-					EntityESP.HealthLine.Visible = ent.Health > 0
-					EntityESP.HealthLine.From = Vector2.new(posx - 6, posy + (sizey - (sizey - healthposy))) // 1
-					EntityESP.HealthLine.To = Vector2.new(posx - 6, posy) // 1
-					EntityESP.HealthBorder.From = Vector2.new(posx - 6, posy + 1) // 1
-					EntityESP.HealthBorder.To = Vector2.new(posx - 6, (posy + sizey) - 1) // 1
-				end
-	
-				if EntityESP.Text then
-					EntityESP.Text.Position = Vector2.new(posx + (sizex / 2), posy + (sizey - 28)) // 1
-					EntityESP.Drop.Position = EntityESP.Text.Position + Vector2.new(1, 1)
-					if EntityESP.TextBKG then
-						EntityESP.TextBKG.Size = EntityESP.Text.TextBounds + Vector2.new(8, 4)
-						EntityESP.TextBKG.Position = EntityESP.Text.Position - Vector2.new(4 + (EntityESP.Text.TextBounds.X / 2), 0)
-					end
-				end
-			end
-		end,
-		Drawing3D = function()
-			for ent, EntityESP in Reference do
-				if Distance.Enabled then
-					local distance = entitylib.isAlive and (entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude or math.huge
-					if distance < DistanceLimit.ValueMin or distance > DistanceLimit.ValueMax then
-						for _, obj in EntityESP do
-							obj.Visible = false
-						end
-						continue
-					end
-				end
-	
-				local _, rootVis = gameCamera:WorldToViewportPoint(ent.RootPart.Position)
-				for _, obj in EntityESP do
-					obj.Visible = rootVis
-				end
-				if not rootVis then continue end
-	
-				local point1 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(1.5, ent.HipHeight, 1.5))
-				local point2 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(1.5, -ent.HipHeight, 1.5))
-				local point3 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(-1.5, ent.HipHeight, 1.5))
-				local point4 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(-1.5, -ent.HipHeight, 1.5))
-				local point5 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(1.5, ent.HipHeight, -1.5))
-				local point6 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(1.5, -ent.HipHeight, -1.5))
-				local point7 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(-1.5, ent.HipHeight, -1.5))
-				local point8 = ESPWorldToViewport(ent.RootPart.Position + Vector3.new(-1.5, -ent.HipHeight, -1.5))
-				EntityESP.Line1.From = point1
-				EntityESP.Line1.To = point2
-				EntityESP.Line2.From = point3
-				EntityESP.Line2.To = point4
-				EntityESP.Line3.From = point5
-				EntityESP.Line3.To = point6
-				EntityESP.Line4.From = point7
-				EntityESP.Line4.To = point8
-				EntityESP.Line5.From = point1
-				EntityESP.Line5.To = point3
-				EntityESP.Line6.From = point1
-				EntityESP.Line6.To = point5
-				EntityESP.Line7.From = point5
-				EntityESP.Line7.To = point7
-				EntityESP.Line8.From = point7
-				EntityESP.Line8.To = point3
-				EntityESP.Line9.From = point2
-				EntityESP.Line9.To = point4
-				EntityESP.Line10.From = point2
-				EntityESP.Line10.To = point6
-				EntityESP.Line11.From = point6
-				EntityESP.Line11.To = point8
-				EntityESP.Line12.From = point8
-				EntityESP.Line12.To = point4
-			end
-		end,
-		DrawingSkeleton = function()
-			for ent, EntityESP in Reference do
-				if Distance.Enabled then
-					local distance = entitylib.isAlive and (entitylib.character.RootPart.Position - ent.RootPart.Position).Magnitude or math.huge
-					if distance < DistanceLimit.ValueMin or distance > DistanceLimit.ValueMax then
-						for _, obj in EntityESP do
-							obj.Visible = false
-						end
-						continue
-					end
-				end
-	
-				local _, rootVis = gameCamera:WorldToViewportPoint(ent.RootPart.Position)
-				for _, obj in EntityESP do
-					obj.Visible = rootVis
-				end
-				if not rootVis then continue end
-				
-				local rigcheck = ent.Humanoid.RigType == Enum.HumanoidRigType.R6
-				pcall(function()
-					local offset = rigcheck and CFrame.new(0, -0.8, 0) or CFrame.identity
-					local head = ESPWorldToViewport((ent.Head.CFrame).p)
-					local headfront = ESPWorldToViewport((ent.Head.CFrame * CFrame.new(0, 0, -0.5)).p)
-					local toplefttorso = ESPWorldToViewport((ent.Character[(rigcheck and 'Torso' or 'UpperTorso')].CFrame * CFrame.new(-1.5, 0.8, 0)).p)
-					local toprighttorso = ESPWorldToViewport((ent.Character[(rigcheck and 'Torso' or 'UpperTorso')].CFrame * CFrame.new(1.5, 0.8, 0)).p)
-					local toptorso = ESPWorldToViewport((ent.Character[(rigcheck and 'Torso' or 'UpperTorso')].CFrame * CFrame.new(0, 0.8, 0)).p)
-					local bottomtorso = ESPWorldToViewport((ent.Character[(rigcheck and 'Torso' or 'UpperTorso')].CFrame * CFrame.new(0, -0.8, 0)).p)
-					local bottomlefttorso = ESPWorldToViewport((ent.Character[(rigcheck and 'Torso' or 'UpperTorso')].CFrame * CFrame.new(-0.5, -0.8, 0)).p)
-					local bottomrighttorso = ESPWorldToViewport((ent.Character[(rigcheck and 'Torso' or 'UpperTorso')].CFrame * CFrame.new(0.5, -0.8, 0)).p)
-					local leftarm = ESPWorldToViewport((ent.Character[(rigcheck and 'Left Arm' or 'LeftHand')].CFrame * offset).p)
-					local rightarm = ESPWorldToViewport((ent.Character[(rigcheck and 'Right Arm' or 'RightHand')].CFrame * offset).p)
-					local leftleg = ESPWorldToViewport((ent.Character[(rigcheck and 'Left Leg' or 'LeftFoot')].CFrame * offset).p)
-					local rightleg = ESPWorldToViewport((ent.Character[(rigcheck and 'Right Leg' or 'RightFoot')].CFrame * offset).p)
-					EntityESP.Head.From = toptorso
-					EntityESP.Head.To = head
-					EntityESP.HeadFacing.From = head
-					EntityESP.HeadFacing.To = headfront
-					EntityESP.UpperTorso.From = toplefttorso
-					EntityESP.UpperTorso.To = toprighttorso
-					EntityESP.Torso.From = toptorso
-					EntityESP.Torso.To = bottomtorso
-					EntityESP.LowerTorso.From = bottomlefttorso
-					EntityESP.LowerTorso.To = bottomrighttorso
-					EntityESP.LeftArm.From = toplefttorso
-					EntityESP.LeftArm.To = leftarm
-					EntityESP.RightArm.From = toprighttorso
-					EntityESP.RightArm.To = rightarm
-					EntityESP.LeftLeg.From = bottomlefttorso
-					EntityESP.LeftLeg.To = leftleg
-					EntityESP.RightLeg.From = bottomrighttorso
-					EntityESP.RightLeg.To = rightleg
-				end)
-			end
-		end
-	}
-	
+	end
+
 	ESP = vape.Categories.Render:CreateModule({
-		Name = 'ESP',
+		Name = '2DESP',
 		Function = function(callback)
 			if callback then
-				methodused = 'Drawing'..Method.Value
-				if ESPRemoved[methodused] then
-					ESP:Clean(entitylib.Events.EntityRemoved:Connect(ESPRemoved[methodused]))
-				end
-				if ESPAdded[methodused] then
-					for _, v in entitylib.List do
-						if Reference[v] then
-							ESPRemoved[methodused](v)
-						end
-						ESPAdded[methodused](v)
+				ESP:Clean(entitylib.Events.EntityRemoved:Connect(function(ent)
+					Remove(ent)
+				end))
+				for _, v in entitylib.List do
+					if Reference[v] then
+						Remove(v)
 					end
-					ESP:Clean(entitylib.Events.EntityAdded:Connect(function(ent)
-						if Reference[ent] then
-							ESPRemoved[methodused](ent)
-						end
-						ESPAdded[methodused](ent)
-					end))
+					Add(v)
 				end
-				if ESPUpdated[methodused] then
-					ESP:Clean(entitylib.Events.EntityUpdated:Connect(ESPUpdated[methodused]))
-					for _, v in entitylib.List do
-						ESPUpdated[methodused](v)
+				ESP:Clean(entitylib.Events.EntityAdded:Connect(function(ent)
+					if Reference[ent] then
+						Remove(ent)
 					end
-				end
-				if ColorFunc[methodused] then
-					ESP:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
-						ColorFunc[methodused](Color.Hue, Color.Sat, Color.Value)
-					end))
-				end
-				if ESPLoop[methodused] then
-					ESP:Clean(runService.RenderStepped:Connect(ESPLoop[methodused]))
-				end
+					Add(ent)
+				end))
+				ESP:Clean(runService.RenderStepped:Connect(Loop))
 			else
-				if ESPRemoved[methodused] then
-					for i in Reference do
-						ESPRemoved[methodused](i)
-					end
+				for i in Reference do
+					Remove(i)
 				end
 			end
 		end,
-		Tooltip = 'Extra Sensory Perception\nRenders an ESP on players.'
+		Tooltip = 'Renders a 2D box with health on players'
 	})
 	Targets = ESP:CreateTargets({
 		Players = true,
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end
+		Function = restart
 	})
-	Method = ESP:CreateDropdown({
-		Name = 'Mode',
-		List = {'2D', '3D', 'Skeleton'},
-		Function = function(val)
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-			BoundingBox.Object.Visible = (val == '2D')
-			Filled.Object.Visible = (val == '2D')
-			HealthBar.Object.Visible = (val == '2D')
-			Name.Object.Visible = (val == '2D')
-			DisplayName.Object.Visible = Name.Object.Visible and Name.Enabled
-			Background.Object.Visible = Name.Object.Visible and Name.Enabled
-		end,
+	BoxMode = ESP:CreateDropdown({
+		Name = 'Box',
+		List = {'Normal', 'CS', 'None'},
+		Function = restart
 	})
-	Color = ESP:CreateColorSlider({
-		Name = 'Player Color',
-		Function = function(hue, sat, val)
-			if ESP.Enabled and ColorFunc[methodused] then
-				ColorFunc[methodused](hue, sat, val)
-			end
-		end
+	HealthMode = ESP:CreateDropdown({
+		Name = 'Health Bar Mode',
+		List = {'Health', 'Standard', 'Gradient', 'None'},
+		Function = restart
 	})
-	BoundingBox = ESP:CreateToggle({
-		Name = 'Bounding Box',
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end,
-		Default = true,
-		Darker = true
+	ArmorBar = ESP:CreateToggle({
+		Name = 'Armor Bar',
+		Function = restart
 	})
-	Filled = ESP:CreateToggle({
-		Name = 'Filled',
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end,
-		Darker = true
-	})
-	HealthBar = ESP:CreateToggle({
-		Name = 'Health Bar',
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end,
-		Darker = true
-	})
-	Name = ESP:CreateToggle({
-		Name = 'Name',
-		Function = function(callback)
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-			DisplayName.Object.Visible = callback
-			Background.Object.Visible = callback
-		end,
-		Darker = true
-	})
-	DisplayName = ESP:CreateToggle({
-		Name = 'Use Displayname',
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end,
-		Default = true,
-		Darker = true
-	})
-	Background = ESP:CreateToggle({
-		Name = 'Show Background',
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end,
-		Darker = true
+	Glow = ESP:CreateToggle({
+		Name = 'Glow',
+		Function = restart
 	})
 	Teammates = ESP:CreateToggle({
 		Name = 'Priority Only',
-		Function = function()
-			if ESP.Enabled then
-				ESP:Toggle()
-				ESP:Toggle()
-			end
-		end,
+		Function = restart,
 		Default = true,
 		Tooltip = 'Hides teammates & non targetable entities'
 	})
@@ -5025,6 +4901,8 @@ run(function()
 		Tooltip = 'Displays your health in the center of your screen.'
 	})
 end)
+
+
 
 run(function()
 	local NameTags
@@ -5623,24 +5501,30 @@ run(function()
 		Position = UDim2.fromOffset(12, 13),
 		Function = function(callback)
 			if callback then
-				Radar:Clean(entitylib.Events.EntityRemoved:Connect(Removed))
+				if entitylib.Events and entitylib.Events.EntityRemoved and typeof(entitylib.Events.EntityRemoved.Connect) == 'function' then
+					Radar:Clean(entitylib.Events.EntityRemoved:Connect(Removed))
+				end
 				for _, v in entitylib.List do
 					if Reference[v] then
 						Removed(v)
 					end
 					Added(v)
 				end
-				Radar:Clean(entitylib.Events.EntityAdded:Connect(function(ent)
-					if Reference[ent] then
-						Removed(ent)
-					end
-					Added(ent)
-				end))
-				Radar:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+				if entitylib.Events and entitylib.Events.EntityAdded and typeof(entitylib.Events.EntityAdded.Connect) == 'function' then
+					Radar:Clean(entitylib.Events.EntityAdded:Connect(function(ent)
+						if Reference[ent] then
+							Removed(ent)
+						end
+						Added(ent)
+					end))
+				end
+				if vape.Categories.Friends and vape.Categories.Friends.ColorUpdate and vape.Categories.Friends.ColorUpdate.Event then
+					Radar:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
 					for ent, dot in Reference do
 						dot.BackgroundColor3 = entitylib.getEntityColor(ent) or Color3.fromHSV(PlayerColor.Hue, PlayerColor.Sat, PlayerColor.Value)
 					end
-				end))
+					end))
+				end
 				Radar:Clean(runService.RenderStepped:Connect(function()
 					for ent, dot in Reference do
 						if entitylib.isAlive then
@@ -7696,7 +7580,8 @@ run(function()
 	
 					for _, connection in getconnections(gameCamera:GetPropertyChangedSignal('CameraType')) do
 						if connection.Function then
-							module = debug.getupvalue(connection.Function, 1)
+							local ok, value = pcall(debug.getupvalue, connection.Function, 1)
+							module = ok and value or nil
 						end
 					end
 				until module or not Freecam.Enabled
@@ -7887,7 +7772,7 @@ run(function()
 	
 				entitylib.getEntityColor = function(ent)
 					ent = ent.Player
-					if not (ent and vape.Settings.Modules.Options['Use team color'].Enabled) then return end
+					if not (ent and vape.Settings and vape.Settings.Modules and vape.Settings.Modules.Options and vape.Settings.Modules.Options['Use team color'] and vape.Settings.Modules.Options['Use team color'].Enabled) then return end
 					if isFriend(ent, true) then
 						return Color3.fromHSV(vape.Categories.Friends.Options['Friends color'].Hue, vape.Categories.Friends.Options['Friends color'].Sat, vape.Categories.Friends.Options['Friends color'].Value)
 					end
@@ -7951,7 +7836,7 @@ run(function()
 	rayCheck.RespectCanCollide = true
 	local module, old
 	
-	vape.Categories.World:CreateModule({
+	safewalk = vape.Categories.World:CreateModule({
 		Name = 'SafeWalk',
 		Function = function(callback)
 			if callback then
@@ -8525,52 +8410,189 @@ end)
 run(function()
 	local Clock
 	local TwentyFourHour
-	local label
-	
+	local MonthFirst
+	local SecondHand
+	local Background
+	local HandColor
+	local runService = game:GetService('RunService')
+	local uipallet = vape.Libraries.uipallet
+	local bigFont = uipallet.FontBold or uipallet.FontSemiBold
+	local smallFont = uipallet.Font
+	local labels = {}
+
+	local WIDTH, HEIGHT = 180, 150
+	local CENTER = Vector2.new(WIDTH / 2, HEIGHT / 2)
+	local DAYS = {'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'}
+
 	Clock = vape.Legit:CreateModule({
 		Name = 'Clock',
 		Function = function(callback)
 			if callback then
-				repeat
-					label.Text = DateTime.now():FormatLocalTime('LT', TwentyFourHour.Enabled and 'zh-cn' or 'en-us')
-					task.wait(1)
-				until not Clock.Enabled
+				Clock:Clean(runService.RenderStepped:Connect(function()
+					Clock:Update()
+				end))
 			end
 		end,
-		Size = UDim2.fromOffset(100, 41),
+		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		Tooltip = 'Shows the current local time'
 	})
+
 	Clock:CreateFont({
 		Name = 'Font',
-		Blacklist = 'Gotham',
+		Default = 'Arial',
 		Function = function(val)
-			label.FontFace = val
+			for _, label in labels do
+				label.FontFace = val
+			end
 		end
 	})
-	Clock:CreateColorSlider({
+	Background = Clock:CreateColorSlider({
 		Name = 'Color',
-		DefaultValue = 0,
-		DefaultOpacity = 0.5,
+		DefaultHue = 0.03,
+		DefaultSat = 0.6,
+		DefaultValue = 0.42,
+		DefaultOpacity = 0.6,
 		Function = function(hue, sat, val, opacity)
-			label.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
-			label.BackgroundTransparency = 1 - opacity
+			if Clock.Background then
+				Clock.Background.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
+				Clock.Background.BackgroundTransparency = 1 - opacity
+			end
+		end
+	})
+	HandColor = Clock:CreateColorSlider({
+		Name = 'Hand color',
+		DefaultHue = 0.45,
+		DefaultSat = 1,
+		DefaultValue = 0.7,
+		Function = function(hue, sat, val)
+			if Clock.Hand then
+				Clock.Hand.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
+			end
 		end
 	})
 	TwentyFourHour = Clock:CreateToggle({
 		Name = '24 Hour Clock'
 	})
-	label = Instance.new('TextLabel')
-	label.Size = UDim2.new(0, 100, 0, 41)
-	label.BackgroundTransparency = 0.5
-	label.TextSize = 15
-	label.Font = Enum.Font.Gotham
-	label.Text = '0:00 PM'
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.BackgroundColor3 = Color3.new()
-	label.Parent = Clock.Children
+	MonthFirst = Clock:CreateToggle({
+		Name = 'Month first (MM/DD)'
+	})
+	SecondHand = Clock:CreateToggle({
+		Name = 'Second hand',
+		Default = true,
+		Function = function(callback)
+			if Clock.HandHolder then
+				Clock.HandHolder.Visible = callback
+			end
+		end
+	})
+
+	--[[
+		Objects
+	]]
+
+	local background = Instance.new('Frame')
+	background.BackgroundColor3 = Color3.fromHSV(Background.Hue, Background.Sat, Background.Value)
+	background.BackgroundTransparency = 1 - Background.Opacity
+	background.BorderSizePixel = 0
+	background.Size = UDim2.fromScale(1, 1)
+	background.Parent = Clock.Children
 	local corner = Instance.new('UICorner')
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = label
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = background
+	Clock.Background = background
+
+	-- ring of dots
+	for index = 0, 11 do
+		local angle = math.rad(index * 30)
+		local dot = Instance.new('Frame')
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.BackgroundColor3 = Color3.new(1, 1, 1)
+		dot.BackgroundTransparency = 0.45
+		dot.BorderSizePixel = 0
+		dot.Position = UDim2.fromOffset(CENTER.X + math.sin(angle) * 52, CENTER.Y - math.cos(angle) * 52)
+		dot.Size = UDim2.fromOffset(3, 3)
+		dot.Parent = background
+		local dotcorner = Instance.new('UICorner')
+		dotcorner.CornerRadius = UDim.new(1, 0)
+		dotcorner.Parent = dot
+	end
+
+	-- second hand (the holder rotates around the clock center)
+	local handholder = Instance.new('Frame')
+	handholder.AnchorPoint = Vector2.new(0.5, 0.5)
+	handholder.BackgroundTransparency = 1
+	handholder.Position = UDim2.fromOffset(CENTER.X, CENTER.Y)
+	handholder.Size = UDim2.fromOffset(100, 100)
+	handholder.Visible = SecondHand.Enabled
+	handholder.Parent = background
+	local hand = Instance.new('Frame')
+	hand.AnchorPoint = Vector2.new(0.5, 0)
+	hand.BackgroundColor3 = Color3.fromHSV(HandColor.Hue, HandColor.Sat, HandColor.Value)
+	hand.BorderSizePixel = 0
+	hand.Position = UDim2.fromScale(0.5, 0)
+	hand.Size = UDim2.fromOffset(2, 54)
+	hand.Parent = handholder
+	local handcorner = Instance.new('UICorner')
+	handcorner.CornerRadius = UDim.new(1, 0)
+	handcorner.Parent = hand
+	Clock.HandHolder = handholder
+	Clock.Hand = hand
+
+	local function createLabel(position, size, textSize, font, alignment)
+		local label = Instance.new('TextLabel')
+		label.BackgroundTransparency = 1
+		label.FontFace = font
+		label.Position = position
+		label.Size = size
+		label.Text = ''
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextSize = textSize
+		label.TextXAlignment = alignment or Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.Parent = background
+		table.insert(labels, label)
+
+		return label
+	end
+
+	local hourlabel = createLabel(UDim2.fromOffset(16, 8), UDim2.fromOffset(80, 56), 52, bigFont)
+	local minutelabel = createLabel(UDim2.fromOffset(WIDTH - 16 - 90, HEIGHT - 8 - 56), UDim2.fromOffset(90, 56), 52, bigFont, Enum.TextXAlignment.Right)
+	local periodlabel = createLabel(UDim2.fromOffset(WIDTH - 16 - 40, 18), UDim2.fromOffset(40, 20), 15, smallFont, Enum.TextXAlignment.Right)
+	local datelabel = createLabel(UDim2.fromOffset(16, HEIGHT - 8 - 56 + 22), UDim2.fromOffset(70, 40), 14, smallFont)
+
+	function Clock:Update()
+		local now = DateTime.now():ToLocalTime()
+		local hour = now.Hour
+		local twentyfour = TwentyFourHour.Enabled
+		local hourtext = twentyfour and string.format('%02d', hour) or tostring(hour % 12 == 0 and 12 or hour % 12)
+		local minutetext = string.format('%02d', now.Minute)
+		local periodtext = twentyfour and '' or (hour >= 12 and 'pm' or 'am')
+		local day = os.date('*t')
+		local datetext = DAYS[day.wday]..'\n'..(
+			MonthFirst.Enabled and string.format('%02d/%02d', day.month, day.day)
+			or string.format('%02d/%02d', day.day, day.month)
+		)
+
+		if hourlabel.Text ~= hourtext then
+			hourlabel.Text = hourtext
+		end
+
+		if minutelabel.Text ~= minutetext then
+			minutelabel.Text = minutetext
+		end
+
+		if periodlabel.Text ~= periodtext then
+			periodlabel.Text = periodtext
+		end
+
+		if datelabel.Text ~= datetext then
+			datelabel.Text = datetext
+		end
+
+		handholder.Rotation = (now.Second + (now.Millisecond / 1000)) * 6
+	end
+
+	Clock:Update()
 end)
 
 run(function()
@@ -8812,79 +8834,216 @@ run(function()
 	local Keystrokes
 	local Style
 	local Color
+	local ShowSpace
+	local ShowMouse
+	local ShowCPS
 	local keys, holder = {}
-	
-	local function createKeystroke(keybutton, pos, pos2, text)
-		if keys[keybutton] then
-			keys[keybutton].Key:Destroy()
-			keys[keybutton] = nil
-		end
-	
-		local key = Instance.new('Frame')
-		key.BackgroundColor3 = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-		key.BackgroundTransparency = 1 - Color.Opacity
-		key.Position = pos
-		key.Size = keybutton == Enum.KeyCode.Space and UDim2.new(0, 110, 0, 24) or UDim2.new(0, 34, 0, 36)
-		key.Name = keybutton.Name
-		key.Parent = holder
-		local label = Instance.new('TextLabel')
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.Gotham
-		label.Position = pos2
-		label.Size = UDim2.fromScale(1, 1)
-		label.Text = text or keybutton.Name
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextSize = keybutton == Enum.KeyCode.Space and 18 or 15
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextYAlignment = Enum.TextYAlignment.Top
-		label.Parent = key
-		local corner = Instance.new('UICorner')
-		corner.CornerRadius = UDim.new(0, 4)
-		corner.Parent = key
-	
-		keys[keybutton] = {Key = key}
+	local cpsLabels = {}
+	local clicks = {
+		[Enum.UserInputType.MouseButton1] = {},
+		[Enum.UserInputType.MouseButton2] = {}
+	}
+
+	local uipallet = vape.Libraries.uipallet
+	local KEY_W, KEY_H, GAP = 36, 34, 4
+	local WIDTH = (KEY_W * 3) + (GAP * 2)
+
+	local function keyColor()
+		return Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
 	end
-	
-	local function updateKey(inputType)
-		local key = keys[inputType.KeyCode]
-		if key then
-			if key.Tween then
-				key.Tween:Cancel()
+
+	local function createKey(id, pos, size, text, textSize)
+		local key = Instance.new('Frame')
+		key.BackgroundColor3 = keyColor()
+		key.BackgroundTransparency = 1 - Color.Opacity
+		key.BorderSizePixel = 0
+		key.Position = pos
+		key.Size = size
+		key.Name = tostring(id)
+		key.Parent = holder
+		local corner = Instance.new('UICorner')
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = key
+
+		local label
+		if text then
+			label = Instance.new('TextLabel')
+			label.BackgroundTransparency = 1
+			label.FontFace = uipallet.Font
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = text
+			label.TextColor3 = Color3.new(1, 1, 1)
+			label.TextSize = textSize or 14
+			label.Parent = key
+		end
+
+		if id then
+			keys[id] = {Key = key, Label = label}
+		else
+			table.insert(keys, {Key = key, Label = label, Static = true})
+		end
+
+		return key
+	end
+
+	local function createBar(pos)
+		local bar = Instance.new('Frame')
+		bar.BackgroundColor3 = Color3.new(1, 1, 1)
+		bar.BackgroundTransparency = 0.3
+		bar.BorderSizePixel = 0
+		bar.Position = pos
+		bar.Size = UDim2.fromOffset(72, 3)
+		bar.Name = 'Space'
+		bar.Parent = holder
+		local corner = Instance.new('UICorner')
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = bar
+
+		keys[Enum.KeyCode.Space] = {Key = bar, Bar = true}
+	end
+
+	local function build()
+		for _, v in keys do
+			v.Key:Destroy()
+		end
+
+		table.clear(keys)
+		table.clear(cpsLabels)
+
+		local arrows = Style.Value == 'Arrow'
+		local x2 = KEY_W + GAP
+		local size = UDim2.fromOffset(KEY_W, KEY_H)
+
+		createKey(Enum.KeyCode.W, UDim2.fromOffset(x2, 0), size, arrows and '↑' or 'W')
+		createKey(Enum.KeyCode.A, UDim2.fromOffset(0, KEY_H + GAP), size, arrows and '←' or 'A')
+		createKey(Enum.KeyCode.S, UDim2.fromOffset(x2, KEY_H + GAP), size, arrows and '↓' or 'S')
+		createKey(Enum.KeyCode.D, UDim2.fromOffset(x2 * 2, KEY_H + GAP), size, arrows and '→' or 'D')
+
+		local y = (KEY_H * 2) + (GAP * 2)
+
+		if ShowSpace.Enabled then
+			createBar(UDim2.fromOffset((WIDTH - 72) / 2, y + 5))
+			y += 14
+		end
+
+		if ShowMouse.Enabled then
+			local mouseSize = UDim2.fromOffset((WIDTH - GAP) / 2, KEY_H)
+			createKey(Enum.UserInputType.MouseButton1, UDim2.fromOffset(0, y), mouseSize, 'LMB')
+			createKey(Enum.UserInputType.MouseButton2, UDim2.fromOffset(((WIDTH - GAP) / 2) + GAP, y), mouseSize, 'RMB')
+			y += KEY_H + GAP
+		end
+
+		if ShowCPS.Enabled then
+			local box = createKey(nil, UDim2.fromOffset(0, y), UDim2.fromOffset(WIDTH, 28))
+			for index = 1, 2 do
+				local label = Instance.new('TextLabel')
+				label.BackgroundTransparency = 1
+				label.FontFace = uipallet.Font
+				label.Position = UDim2.fromScale((index - 1) * 0.5, 0)
+				label.Size = UDim2.fromScale(0.5, 1)
+				label.Text = '0'
+				label.TextColor3 = Color3.new(1, 1, 1)
+				label.TextSize = 14
+				label.Parent = box
+				cpsLabels[index] = label
 			end
-	
-			if key.Tween2 then
-				key.Tween2:Cancel()
-			end
-	
-			local pressed = inputType.UserInputState == Enum.UserInputState.Begin
-			key.Pressed = pressed
+
+			local divider = Instance.new('Frame')
+			divider.AnchorPoint = Vector2.new(0.5, 0.5)
+			divider.BackgroundColor3 = Color3.new(1, 1, 1)
+			divider.BackgroundTransparency = 0.2
+			divider.BorderSizePixel = 0
+			divider.Position = UDim2.fromScale(0.5, 0.5)
+			divider.Size = UDim2.fromOffset(2, 14)
+			divider.Parent = box
+			y += 28 + GAP
+		end
+
+		Keystrokes.Children.Size = UDim2.fromOffset(WIDTH, y - GAP)
+	end
+
+	local function updateKey(id, pressed)
+		local key = keys[id]
+		if not key then return end
+
+		if key.Tween then
+			key.Tween:Cancel()
+		end
+
+		if key.Tween2 then
+			key.Tween2:Cancel()
+		end
+
+		key.Pressed = pressed
+
+		if key.Bar then
 			key.Tween = tweenService:Create(key.Key, TweenInfo.new(0.1), {
-				BackgroundColor3 = pressed and Color3.new(1, 1, 1) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value),
-				BackgroundTransparency = pressed and 0 or 1 - Color.Opacity
-			})
-			key.Tween2 = tweenService:Create(key.Key.TextLabel, TweenInfo.new(0.1), {
-				TextColor3 = pressed and Color3.new() or Color3.new(1, 1, 1)
+				BackgroundTransparency = pressed and 0 or 0.3
 			})
 			key.Tween:Play()
+
+			return
+		end
+
+		key.Tween = tweenService:Create(key.Key, TweenInfo.new(0.1), {
+			BackgroundColor3 = pressed and Color3.new(1, 1, 1) or keyColor(),
+			BackgroundTransparency = pressed and 0 or 1 - Color.Opacity
+		})
+		key.Tween:Play()
+
+		if key.Label then
+			key.Tween2 = tweenService:Create(key.Label, TweenInfo.new(0.1), {
+				TextColor3 = pressed and Color3.new() or Color3.new(1, 1, 1)
+			})
 			key.Tween2:Play()
 		end
 	end
-	
+
+	local function handleInput(input)
+		local id = input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode or input.UserInputType
+		local pressed = input.UserInputState == Enum.UserInputState.Begin
+
+		if pressed and clicks[id] then
+			table.insert(clicks[id], os.clock())
+		end
+
+		updateKey(id, pressed)
+	end
+
+	local function countClicks(list)
+		local now = os.clock()
+		while list[1] and now - list[1] > 1 do
+			table.remove(list, 1)
+		end
+
+		return #list
+	end
+
 	Keystrokes = vape.Legit:CreateModule({
 		Name = 'Keystrokes',
 		Function = function(callback)
 			if callback then
-				createKeystroke(Enum.KeyCode.W, UDim2.new(0, 38, 0, 0), UDim2.new(0, 6, 0, 5), Style.Value == 'Arrow' and '↑' or nil)
-				createKeystroke(Enum.KeyCode.S, UDim2.new(0, 38, 0, 42), UDim2.new(0, 8, 0, 5), Style.Value == 'Arrow' and '↓' or nil)
-				createKeystroke(Enum.KeyCode.A, UDim2.new(0, 0, 0, 42), UDim2.new(0, 7, 0, 5), Style.Value == 'Arrow' and '←' or nil)
-				createKeystroke(Enum.KeyCode.D, UDim2.new(0, 76, 0, 42), UDim2.new(0, 8, 0, 5), Style.Value == 'Arrow' and '→' or nil)
-	
-				Keystrokes:Clean(inputService.InputBegan:Connect(updateKey))
-				Keystrokes:Clean(inputService.InputEnded:Connect(updateKey))
+				build()
+
+				Keystrokes:Clean(inputService.InputBegan:Connect(handleInput))
+				Keystrokes:Clean(inputService.InputEnded:Connect(handleInput))
+				Keystrokes:Clean(task.spawn(function()
+					repeat
+						local left = countClicks(clicks[Enum.UserInputType.MouseButton1])
+						local right = countClicks(clicks[Enum.UserInputType.MouseButton2])
+
+						if cpsLabels[1] then
+							cpsLabels[1].Text = tostring(left)
+							cpsLabels[2].Text = tostring(right)
+						end
+
+						task.wait(0.1)
+					until false
+				end))
 			end
 		end,
-		Size = UDim2.fromOffset(110, 176),
-		Tooltip = 'Shows movement keys onscreen'
+		Size = UDim2.fromOffset(WIDTH, 160),
+		Tooltip = 'Shows movement keys, mouse buttons and CPS onscreen'
 	})
 	holder = Instance.new('Frame')
 	holder.Size = UDim2.fromScale(1, 1)
@@ -8895,8 +9054,7 @@ run(function()
 		List = {'Keyboard', 'Arrow'},
 		Function = function()
 			if Keystrokes.Enabled then
-				Keystrokes:Toggle()
-				Keystrokes:Toggle()
+				build()
 			end
 		end
 	})
@@ -8906,26 +9064,39 @@ run(function()
 		DefaultOpacity = 0.5,
 		Function = function(hue, sat, val, opacity)
 			for _, v in keys do
-				if not v.Pressed then
+				if not v.Pressed and not v.Bar then
 					v.Key.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
 					v.Key.BackgroundTransparency = 1 - opacity
 				end
 			end
 		end
 	})
-	Keystrokes:CreateToggle({
+	ShowSpace = Keystrokes:CreateToggle({
 		Name = 'Show Spacebar',
-		Function = function(callback)
-			Keystrokes.Children.Size = UDim2.fromOffset(110, callback and 107 or 78)
-	
-			if callback then
-				createKeystroke(Enum.KeyCode.Space, UDim2.new(0, 0, 0, 83), UDim2.new(0, 25, 0, -10), '______')
-			else
-				keys[Enum.KeyCode.Space].Key:Destroy()
-				keys[Enum.KeyCode.Space] = nil
+		Default = true,
+		Function = function()
+			if Keystrokes.Enabled then
+				build()
 			end
-		end,
-		Default = true
+		end
+	})
+	ShowMouse = Keystrokes:CreateToggle({
+		Name = 'Show Mouse Buttons',
+		Default = true,
+		Function = function()
+			if Keystrokes.Enabled then
+				build()
+			end
+		end
+	})
+	ShowCPS = Keystrokes:CreateToggle({
+		Name = 'Show CPS',
+		Default = true,
+		Function = function()
+			if Keystrokes.Enabled then
+				build()
+			end
+		end
 	})
 end)
 
