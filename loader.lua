@@ -65,4 +65,8 @@ if not shared.VapeDeveloper then
 	writefile('exhibition/profiles/commit.txt', commit)
 end
 
+<<<<<<< HEAD
 return loadstring(downloadFile('exhibition/main.lua'), 'main')()
+=======
+return loadstring(downloadFile('exhibition/main.lua'), 'main')()
+>>>>>>> 9d4633bd9b60f12b978cfe5c27f414721a60d3bb
